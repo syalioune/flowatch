@@ -47,6 +47,10 @@ ARG BUILD_SHA=""
 ARG APP_VERSION="0.0.0"
 ENV BUILD_SHA=$BUILD_SHA
 ENV APP_VERSION=$APP_VERSION
+# Header name for the optional per-connection API key (baked into the bundle
+# at build time — Vite inlines VITE_* vars). Empty → app default `X-APIKey`.
+ARG VITE_APIKEY_HEADER=""
+ENV VITE_APIKEY_HEADER=$VITE_APIKEY_HEADER
 
 RUN npm run build
 

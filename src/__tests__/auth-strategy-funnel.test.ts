@@ -15,7 +15,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { API_LOG, api, FlowableError } from "../api";
 import type { AuthStrategy } from "../lib/auth-strategy";
-import { BasicAuthStrategy } from "../lib/auth-strategy";
+import { BasicAuthStrategy, BearerAuthStrategy } from "../lib/auth-strategy";
 
 let fetchMock: ReturnType<typeof vi.fn>;
 const DEFAULT_BASE = "http://localhost:8080/flowable-rest/service";
@@ -184,5 +184,55 @@ describe("Story 28.1: 401 onUnauthorized hook (additive to the error)", () => {
     fetchMock.mockResolvedValueOnce(new Response("bad", { status: 400 }));
     await expect(api.runRaw("GET", "/probe")).rejects.toBeInstanceOf(FlowableError);
     expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+});
+
+describe("optional API-key header (independent of the auth strategy)", () => {
+  afterEach(() => api.setApiKeyProvider(() => ""));
+
+  it("request() sends X-APIKey IN ADDITION to Basic auth and redacts it in API_LOG", async () => {
+    api.setApiKeyProvider(() => " k3y ");
+    fetchMock.mockResolvedValueOnce(okJson());
+    await api.runRaw("GET", "/probe");
+    const headers = (fetchMock.mock.calls[0]?.[1] as RequestInit).headers as Record<string, string>;
+    expect(headers["X-APIKey"]).toBe("k3y");
+    expect(headers.Authorization).toBe(`Basic ${btoa("rest-admin:test")}`);
+    expect(API_LOG[0]?.headers?.["X-APIKey"]).toBe("***");
+    expect(API_LOG[0]?.headers?.Authorization).toBe("Basic ***");
+  });
+
+  it("works alongside a Bearer strategy", async () => {
+    api.setAuthStrategy(
+      new BearerAuthStrategy(
+        () => "tok",
+        () => {},
+      ),
+    );
+    api.setApiKeyProvider(() => "k");
+    fetchMock.mockResolvedValueOnce(okJson());
+    await api.runRaw("GET", "/probe");
+    const headers = (fetchMock.mock.calls[0]?.[1] as RequestInit).headers as Record<string, string>;
+    expect(headers.Authorization).toBe("Bearer tok");
+    expect(headers["X-APIKey"]).toBe("k");
+  });
+
+  it("blank key → no API-key header", async () => {
+    api.setApiKeyProvider(() => "  ");
+    fetchMock.mockResolvedValueOnce(okJson());
+    await api.runRaw("GET", "/probe");
+    const headers = (fetchMock.mock.calls[0]?.[1] as RequestInit).headers as Record<string, string>;
+    expect(headers["X-APIKey"]).toBeUndefined();
+  });
+
+  it("pingForConn() uses the tested connection's key, then restores the provider", async () => {
+    api.setApiKeyProvider(() => "active-key");
+    fetchMock.mockResolvedValueOnce(okJson());
+    await api.pingForConn({ baseUrl: DEFAULT_BASE, username: "u", password: "p", apiKey: "other" });
+    const headers = (fetchMock.mock.calls[0]?.[1] as RequestInit).headers as Record<string, string>;
+    expect(headers["X-APIKey"]).toBe("other");
+    fetchMock.mockResolvedValueOnce(okJson());
+    await api.runRaw("GET", "/probe");
+    const after = (fetchMock.mock.calls[1]?.[1] as RequestInit).headers as Record<string, string>;
+    expect(after["X-APIKey"]).toBe("active-key");
   });
 });

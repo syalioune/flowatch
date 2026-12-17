@@ -19,6 +19,7 @@ import React from "react";
 import { Icon } from "../components";
 import { AuthStrategyFields } from "../components/AuthStrategyFields";
 import { SubAppPrefixFields } from "../components/SubAppPrefixFields";
+import { API_KEY_HEADER } from "./api-key-header";
 import {
   type AuthStrategyKind,
   formatErrors,
@@ -42,6 +43,7 @@ type Inputs = {
   username: string;
   password: string;
   tenantId: string;
+  apiKey: string;
   kind: AuthStrategyKind;
   bearerToken: string;
   oidcIssuer: string;
@@ -75,6 +77,7 @@ const inputsFrom = (c: SavedConnection): Inputs => {
     username: c.username ?? "",
     password: c.password ?? "",
     tenantId: c.tenantId,
+    apiKey: c.apiKey ?? "",
     kind,
     bearerToken,
     oidcIssuer,
@@ -104,6 +107,7 @@ export const EditConnectionModal: React.FC<EditConnectionModalProps> = ({
           username: "",
           password: "",
           tenantId: "",
+          apiKey: "",
           kind: "basic",
           bearerToken: "",
           oidcIssuer: "",
@@ -230,6 +234,11 @@ export const EditConnectionModal: React.FC<EditConnectionModalProps> = ({
   if (inputs.label !== connection.label) diff.label = inputs.label;
   if (inputs.baseUrl !== connection.baseUrl) diff.baseUrl = inputs.baseUrl;
   if (inputs.tenantId !== connection.tenantId) diff.tenantId = inputs.tenantId;
+  // Optional API key: blank → tombstone (`undefined`) so the field is removed.
+  {
+    const nextKey = inputs.apiKey.trim() === "" ? undefined : inputs.apiKey.trim();
+    if (nextKey !== connection.apiKey) diff.apiKey = nextKey;
+  }
   // Story 23.2 follow-up: username/password tracked only when kind=basic.
   // For Bearer/OIDC, emit `undefined` (tombstone via updateConnection) when
   // the persisted entity still carries those fields from a prior Basic life.
@@ -400,6 +409,25 @@ export const EditConnectionModal: React.FC<EditConnectionModalProps> = ({
                 onOidcScopesChange={(v) => setField("oidcScopes", v)}
                 disabled={busy}
               />
+              <div>
+                <label
+                  htmlFor="edit-connection-api-key"
+                  style={{ display: "block", marginBottom: 4, fontSize: 12 }}
+                >
+                  API key <span className="mute">(optional — sent as {API_KEY_HEADER} header)</span>
+                </label>
+                <input
+                  id="edit-connection-api-key"
+                  data-testid="edit-connection-api-key"
+                  type="password"
+                  autoComplete="off"
+                  value={inputs.apiKey}
+                  onChange={(e) => setField("apiKey", e.target.value)}
+                  disabled={busy}
+                  maxLength={4096}
+                  style={{ width: "100%", fontFamily: "var(--font-mono)", fontSize: 12 }}
+                />
+              </div>
               <div>
                 <label
                   htmlFor="edit-connection-tenant-id"

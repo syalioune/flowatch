@@ -13,6 +13,7 @@ export const Route = createFileRoute("/tasks/$id")({
       { method: "GET", path: "/runtime/tasks/{id}", desc: "Get task" },
       { method: "POST", path: "/runtime/tasks/{taskId}", desc: "Claim / complete / delegate" },
       { method: "GET", path: "/form/form-data?taskId={id}", desc: "Render form" },
+      { method: "GET", path: "/runtime/tasks/{id}/identitylinks", desc: "Identity links" },
     ],
   },
   component: TaskDetailRoute,

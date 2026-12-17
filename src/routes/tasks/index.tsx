@@ -1,55 +1,103 @@
 // SPDX-License-Identifier: Apache-2.0
 
 /**
- * Tasks list route (Story 11.1) — fourth application of the Story 9.1
- * canonical list archetype (loader + four-state contract + EmptyState +
- * RowActionMenu + TableSkeleton). Structural copy of
- * src/routes/instances/index.tsx with two new shapes: a search-param-driven
- * filter <seg-row> above the table (first list screen with an in-page
- * filter affordance) and four placeholder row-actions forward-referencing
- * Stories 11.2 (Claim + Complete), 11.4 (Delegate), and 11.5 (Unclaim).
+ * Tasks list route (Story 11.1) — canonical list archetype (loader +
+ * four-state contract + EmptyState + RowActionMenu + TableSkeleton) with the
+ * search-param-driven Mine / Unassigned / All quick filter, extended with
+ * advanced SERVER-SIDE filtering:
+ *
+ *   - Filters (incl. process- and task-variable conditions) are executed by
+ *     the engine via POST /query/tasks (open / active / suspended) or
+ *     POST /query/historic-task-instances (completed / all).
+ *   - Pagination (start/size) and sorting (sort/order) are part of the same
+ *     query body; the count comes from the engine's `total`.
+ *   - page/size/sort/order + assignee live in the URL; filter values live
+ *     only in the in-memory filter session (never URL / history / storage).
+ *   - The loader's AbortSignal cancels a superseded query.
  */
 
-import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Link,
+  useNavigate,
+  useRouter,
+  useRouterState,
+} from "@tanstack/react-router";
 import React from "react";
 import { z } from "zod";
-import { api, type FlowableTask } from "../../api";
-import { fmtDue, Icon, PageHead, toast } from "../../components";
+import { api, type FlowablePage, type FlowableTask } from "../../api";
+import { fmtDue, fmtTime, Icon, PageHead, toast } from "../../components";
+import { ListPager } from "../../components/filters/ListPager";
+import { TaskFilterPanel } from "../../components/filters/TaskFilterPanel";
 import { DelegateTaskModal } from "../../lib/delegate-task-modal";
 import { EmptyState, emptyStates } from "../../lib/empty-states";
 import { ErrorBox } from "../../lib/error-box";
+import {
+  capabilitiesFor,
+  type EngineCapabilities,
+  loadEngineCapabilities,
+} from "../../lib/filters/engine-capabilities";
+import { getFilterSession, getListView } from "../../lib/filters/filter-store";
+import {
+  FilterValidationError,
+  type ListSearch,
+  listSearchShape,
+  resolveListView,
+} from "../../lib/filters/list-search";
+import {
+  buildAnyTaskQuery,
+  DEFAULT_TASK_SORT,
+  emptyTaskFilters,
+  sortUnavailableReason,
+  TASK_SORTS,
+  taskTarget,
+} from "../../lib/filters/query-builders";
+import { useEngineCapabilities } from "../../lib/filters/use-engine-capabilities";
+import type { QueryTarget } from "../../lib/filters/variables";
 import { NAV_INVALIDATE_COUNTS } from "../../lib/nav-events";
 import { type RowActionItem, RowActionMenu } from "../../lib/row-action-menu";
 import { TableSkeleton } from "../../lib/table-skeleton";
 
 // Engine-returned fields not on the typed FlowableTask DTO — same rationale
-// as the legacy screens.tsx `Loose<T>` pattern. A formal widening of
-// FlowableTask is deferred to a future API-surface story.
+// as the legacy screens.tsx `Loose<T>` pattern.
 type TaskWide = FlowableTask & {
   candidateGroup?: string;
   processDefinitionName?: string;
   processDefinitionKey?: string;
+  endTime?: string;
 };
 
 const tasksSearch = z.object({
   assignee: z.enum(["me", "all", "unassigned"]).optional().default("all"),
+  ...listSearchShape,
 });
 
 export type TasksAssignee = "me" | "all" | "unassigned";
 
-// Exported for unit testing of the AC-1 branching. Not re-used elsewhere —
-// the route's `loader` slot is the only production caller.
-export const loadTasks = (assignee: TasksAssignee) => {
+export interface TasksLoaderData {
+  tasks: FlowablePage<FlowableTask>;
+  target: QueryTarget;
+  caps: EngineCapabilities;
+  page: number;
+  size: number;
+  sort: string;
+  order: "asc" | "desc";
+}
+
+// Exported for unit testing. Combines the URL quick filter (assignee), the
+// URL view (page/size/sort/order) and the APPLIED advanced filters of the
+// current connection/tenant session into one engine query.
+export const loadTasks = async (
+  assignee: TasksAssignee,
+  search: ListSearch = {},
+  signal?: AbortSignal,
+): Promise<TasksLoaderData> => {
   // Trim before truthy-check so a whitespace-only username (`" "`) is treated
-  // as "missing" per AC-1's "empty / missing" wording. Otherwise we'd forward
-  // `assignee=" "` to the engine and get an empty list silently.
+  // as "missing" per AC-1's "empty / missing" wording.
   const username = api.config().username?.trim() ?? "";
   // AC-6: fire the warning toast at loader time (not inside TasksRoute) so it
-  // reaches the operator even when the loader call subsequently rejects (e.g.
-  // engine 401 on empty username). The loader is invoked once per route
-  // visit, so this also gives the natural "once per mount" semantics AC-6
-  // requires. Defer to next tick so the Toaster's `app:toast` listener
-  // (mounted as part of <App>) is registered before the event fires.
+  // reaches the operator even when the loader call subsequently rejects.
+  // Deferred so the Toaster's `app:toast` listener is registered first.
   if (assignee === "me" && !username) {
     setTimeout(() => {
       toast({
@@ -60,9 +108,34 @@ export const loadTasks = (assignee: TasksAssignee) => {
       });
     }, 0);
   }
-  if (assignee === "me" && username) return api.listTasks({ size: 50, assignee: username });
-  if (assignee === "unassigned") return api.listTasks({ size: 50, unassigned: true });
-  return api.listTasks({ size: 50 });
+  const caps = await loadEngineCapabilities();
+  const view = resolveListView("tasks", search);
+  const filters = getFilterSession("tasks", emptyTaskFilters).applied;
+  const built = buildAnyTaskQuery(filters, {
+    caps,
+    page: view.page,
+    size: view.size,
+    sort: view.sort,
+    order: view.order,
+    connectionTenantId: api.config().tenantId ?? "",
+    // "me" without a username degrades to "all" (AC-1).
+    assigneeMode: assignee === "me" && !username ? "all" : assignee,
+    username,
+  });
+  if (!built.ok) throw new FilterValidationError(built.issues);
+  const tasks =
+    built.target === "historic-task"
+      ? await api.queryHistoricTasks(built.body, signal)
+      : await api.queryTasks(built.body, signal);
+  return {
+    tasks,
+    target: built.target,
+    caps,
+    page: view.page,
+    size: view.size,
+    sort: built.sort,
+    order: view.order,
+  };
 };
 
 // Overdue red, ≤24h amber, else green. Local-only helper — not exported.
@@ -73,8 +146,7 @@ const dueTone = (due: string): "bad" | "warn" | "ok" => {
   return "ok";
 };
 
-// High amber, low grey, default green. Local-only helper — not exported.
-// Flowable's default priority is 50 per the engine docs.
+// High amber, low grey, default green. Flowable's default priority is 50.
 const priTone = (p: number | undefined): "warn" | "mute" | "ok" => {
   const v = p ?? 50;
   if (v >= 75) return "warn";
@@ -84,11 +156,29 @@ const priTone = (p: number | undefined): "warn" | "mute" | "ok" => {
 
 export const Route = createFileRoute("/tasks/")({
   validateSearch: tasksSearch,
-  loaderDeps: ({ search: { assignee } }) => ({ assignee }),
-  loader: ({ deps }) => loadTasks(deps.assignee),
+  loaderDeps: ({ search }) => ({
+    assignee: search.assignee,
+    page: search.page,
+    size: search.size,
+    sort: search.sort,
+    order: search.order,
+  }),
+  loader: ({ deps, abortController }) =>
+    loadTasks(
+      deps.assignee,
+      { page: deps.page, size: deps.size, sort: deps.sort, order: deps.order },
+      abortController.signal,
+    ),
   staticData: {
     title: "Tasks",
-    endpoints: [{ method: "GET", path: "/runtime/tasks", desc: "List tasks" }],
+    endpoints: [
+      { method: "POST", path: "/query/tasks", desc: "Query open tasks (filters, paging, sorting)" },
+      {
+        method: "POST",
+        path: "/query/historic-task-instances",
+        desc: "Query completed / all tasks",
+      },
+    ],
   },
   component: TasksRoute,
   pendingComponent: TasksPending,
@@ -98,16 +188,19 @@ export const Route = createFileRoute("/tasks/")({
 interface PageChromeProps {
   children: React.ReactNode;
   onRefresh?: () => void;
-  assignee: TasksAssignee;
-  onFilterChange: (a: TasksAssignee) => void;
+  total?: number | null;
+  loading?: boolean;
 }
 
-function PageChrome({ children, onRefresh, assignee, onFilterChange }: PageChromeProps) {
+function PageChrome({ children, onRefresh, total = null, loading = false }: PageChromeProps) {
+  const { assignee, onFilterChange, reloadFirstPage } = useFilterNav();
+  const caps = useEngineCapabilities();
+  const username = api.config().username?.trim() ?? "";
   return (
     <div className="page">
       <PageHead
         title="Tasks"
-        subtitle="Work assigned to you or available to claim."
+        subtitle="Work assigned to you or available to claim — filtered, paged and sorted by the engine."
         actions={
           <button type="button" className="btn" onClick={onRefresh} disabled={!onRefresh}>
             <Icon name="refresh" size={13} />
@@ -145,23 +238,60 @@ function PageChrome({ children, onRefresh, assignee, onFilterChange }: PageChrom
           All
         </button>
       </div>
+      <TaskFilterPanel
+        caps={caps}
+        total={total}
+        loading={loading}
+        assigneeMode={assignee === "me" && !username ? "all" : assignee}
+        username={username}
+        reload={reloadFirstPage}
+      />
       <div className="tbl-wrap">{children}</div>
     </div>
   );
 }
 
 function useFilterNav() {
-  const { assignee } = Route.useSearch();
+  const search = Route.useSearch();
+  const { assignee } = search;
   const navigate = useNavigate({ from: "/tasks/" });
-  const onFilterChange = (next: TasksAssignee) =>
-    navigate({ search: (prev) => ({ ...prev, assignee: next }) });
-  return { assignee: assignee as TasksAssignee, onFilterChange };
+  const router = useRouter();
+  const go = React.useCallback(
+    (patch: ListSearch & { assignee?: TasksAssignee }) =>
+      navigate({ search: (prev) => ({ ...prev, ...patch }) }),
+    [navigate],
+  );
+  // Quick-filter change narrows the result set → back to page 1.
+  const onFilterChange = (next: TasksAssignee) => go({ assignee: next, page: 1 });
+  const reloadFirstPage = React.useCallback(() => {
+    const view = getListView("tasks");
+    const current = search.page ?? view?.page ?? 1;
+    const filters = getFilterSession("tasks", emptyTaskFilters).applied;
+    const target = taskTarget(filters.status);
+    const sortKey = search.sort ?? view?.sort ?? "";
+    const opt = TASK_SORTS.find((o) => o.key === sortKey);
+    const patch: ListSearch = { page: 1 };
+    void loadEngineCapabilities().then((caps) => {
+      // Reset an incompatible sort to the default — visibly, never silently.
+      if (opt && sortUnavailableReason(opt, target, caps)) {
+        patch.sort = DEFAULT_TASK_SORT;
+        toast({
+          kind: "warn",
+          text: 'Sort reset to "Created"',
+          sub: `Sorting by ${opt.label} is not available for this status.`,
+          ttl: 5000,
+        });
+      }
+      if (current !== 1 || patch.sort !== undefined) void go(patch);
+      else void router.invalidate({ filter: (r) => r.routeId === "/tasks/" });
+    });
+  }, [search.page, search.sort, go, router]);
+  return { assignee: assignee as TasksAssignee, onFilterChange, reloadFirstPage, go };
 }
 
 function TasksPending() {
-  const { assignee, onFilterChange } = useFilterNav();
   return (
-    <PageChrome assignee={assignee} onFilterChange={onFilterChange}>
+    <PageChrome loading>
       <TableSkeleton columns={5} rows={6} />
     </PageChrome>
   );
@@ -173,17 +303,22 @@ interface TasksErrorProps {
 }
 
 function TasksError({ error, reset }: TasksErrorProps) {
-  const { assignee, onFilterChange } = useFilterNav();
   return (
-    <PageChrome assignee={assignee} onFilterChange={onFilterChange}>
+    <PageChrome>
       <ErrorBox error={error} onRetry={reset} />
     </PageChrome>
   );
 }
 
 function TasksRoute() {
-  const data = Route.useLoaderData();
-  const { assignee, onFilterChange } = useFilterNav();
+  const loaded = Route.useLoaderData();
+  const data = loaded.tasks;
+  const historic = loaded.target === "historic-task";
+  const { go } = useFilterNav();
+  const isLoading = useRouterState({ select: (s) => s.isLoading });
+  const hasFilters =
+    JSON.stringify(getFilterSession("tasks", emptyTaskFilters).applied) !==
+    JSON.stringify(emptyTaskFilters());
   const router = useRouter();
   const navigate = useNavigate();
   // Trim so a whitespace-only username triggers the AC-6 warning + the AC-7
@@ -315,24 +450,41 @@ function TasksRoute() {
     }
   };
 
-  // AC-6 warning toast lives in the loader now — fires once per route visit
-  // even when the loader call subsequently rejects on engine 401.
+  // AC-6 warning toast lives in the loader — fires once per route visit even
+  // when the loader call subsequently rejects on engine 401.
+
+  const pager = (
+    <ListPager
+      idPrefix="tasks"
+      page={loaded.page}
+      size={loaded.size}
+      total={data.total}
+      onPage={(p) => go({ page: p })}
+      onSize={(s) => go({ size: s, page: 1 })}
+      sort={loaded.sort}
+      order={loaded.order}
+      sortOptions={TASK_SORTS}
+      target={loaded.target}
+      caps={loaded.caps ?? capabilitiesFor(null)}
+      onSort={(k) => go({ sort: k, page: 1 })}
+      onOrder={(o) => go({ order: o, page: 1 })}
+      disabled={isLoading}
+    />
+  );
 
   if (data.data.length === 0) {
+    const entry = hasFilters ? emptyStates.filteredResults : emptyStates.tasks;
     return (
-      <PageChrome onRefresh={refresh} assignee={assignee} onFilterChange={onFilterChange}>
-        {(() => {
-          const entry = emptyStates.tasks;
-          if (!entry) return null;
-          return <EmptyState entry={entry} />;
-        })()}
+      <PageChrome onRefresh={refresh} total={data.total} loading={isLoading}>
+        {entry ? <EmptyState entry={entry} /> : null}
+        {data.total > 0 && pager}
       </PageChrome>
     );
   }
 
   return (
-    <PageChrome onRefresh={refresh} assignee={assignee} onFilterChange={onFilterChange}>
-      <table className="tbl">
+    <PageChrome onRefresh={refresh} total={data.total} loading={isLoading}>
+      <table className="tbl" aria-busy={isLoading || undefined}>
         <thead>
           <tr>
             <th scope="col">Task name</th>
@@ -340,52 +492,63 @@ function TasksRoute() {
             <th scope="col">Process instance</th>
             <th scope="col">Due date</th>
             <th scope="col">Priority</th>
+            {historic && <th scope="col">Completed</th>}
             <th scope="col"></th>
           </tr>
         </thead>
         <tbody>
           {data.data.map((raw) => {
             const t = raw as TaskWide;
+            // Completed (historic) tasks have no runtime task detail / actions;
+            // their row opens the owning process instance instead.
+            const completed = !!t.endTime;
             // Story 11.2 AC-3: effectiveAssignee folds the optimistic Map over
             // the engine value, so the column + visibility predicates flip
             // immediately on a claim while the API call settles.
             const effectiveAssignee = optimisticClaimed.get(t.id) ?? t.assignee ?? "";
             const isMine = !!effectiveAssignee && effectiveAssignee === cfgUsername;
             const isCompleting = optimisticComplete.has(t.id);
-            // Per-row action menu items.
-            //   Claim — only when unassigned (Story 11.2 real handler)
-            //   Complete — always (Story 11.2 real handler; disabled while busy)
-            //   Delegate… — always (forward-ref 11.4, still placeholder)
-            //   Unclaim — only when effectiveAssignee === cfg.username (Story 11.5 real handler; reuses the 11.2 Map with "" sentinel)
-            const items: RowActionItem[] = [
-              !effectiveAssignee && {
-                label: "Claim",
-                onSelect: () => handleClaim(t),
-              },
-              {
-                label: "Complete",
-                disabled: isCompleting,
-                onSelect: () => handleComplete(t),
-              },
-              {
-                label: "Delegate…",
-                onSelect: () => setDelegateTarget(t),
-              },
-              isMine && {
-                label: "Unclaim",
-                onSelect: () => handleUnclaim(t),
-              },
-            ].filter(Boolean) as RowActionItem[];
+            // Per-row action menu items (open tasks only).
+            //   Claim — only when unassigned (Story 11.2)
+            //   Complete — always (Story 11.2; disabled while busy)
+            //   Delegate… — always (Story 11.4)
+            //   Unclaim — only when effectiveAssignee === cfg.username (Story 11.5)
+            const items: RowActionItem[] = completed
+              ? []
+              : ([
+                  !effectiveAssignee && {
+                    label: "Claim",
+                    onSelect: () => handleClaim(t),
+                  },
+                  {
+                    label: "Complete",
+                    disabled: isCompleting,
+                    onSelect: () => handleComplete(t),
+                  },
+                  {
+                    label: "Delegate…",
+                    onSelect: () => setDelegateTarget(t),
+                  },
+                  isMine && {
+                    label: "Unclaim",
+                    onSelect: () => handleUnclaim(t),
+                  },
+                ].filter(Boolean) as RowActionItem[]);
+            const open = () => {
+              if (!completed) openDetail(t.id);
+              else if (t.processInstanceId)
+                navigate({ to: "/instances/$id", params: { id: t.processInstanceId } });
+            };
 
             return (
               <tr
                 key={t.id}
                 data-task-id={t.id}
                 tabIndex={0}
-                style={{ cursor: "pointer" }}
-                onClick={() => openDetail(t.id)}
+                style={{ cursor: completed && !t.processInstanceId ? "default" : "pointer" }}
+                onClick={open}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") openDetail(t.id);
+                  if (e.key === "Enter") open();
                 }}
               >
                 <td>
@@ -415,7 +578,7 @@ function TasksRoute() {
                 </td>
                 <td className="mono">
                   {t.dueDate ? (
-                    <span className="badge" data-tone={dueTone(t.dueDate)}>
+                    <span className="badge" data-tone={completed ? "neutral" : dueTone(t.dueDate)}>
                       <span className="dot" />
                       <span className="sr-only">Due: </span>
                       {fmtDue(t.dueDate)}
@@ -430,10 +593,14 @@ function TasksRoute() {
                     {t.priority ?? 50}
                   </span>
                 </td>
+                {historic && (
+                  <td className="mono mute">
+                    {t.endTime ? fmtTime(t.endTime) : <span className="mute">open</span>}
+                  </td>
+                )}
                 <td
                   // Capture the actually-clicked row's RowActionMenu trigger
-                  // for focus-restore on modal close (Story 11.4 / CLAUDE.md
-                  // modal triggerRef convention).
+                  // for focus-restore on modal close (Story 11.4).
                   onClickCapture={(e) => {
                     const target = e.target as HTMLElement | null;
                     const trigger = target?.closest(
@@ -442,14 +609,16 @@ function TasksRoute() {
                     if (trigger) delegateTriggerRef.current = trigger;
                   }}
                 >
-                  {/* `items` is always ≥ 2 (Complete + Delegate are unconditional). */}
-                  <RowActionMenu ariaLabel={`Actions for task ${t.name || t.id}`} items={items} />
+                  {items.length > 0 && (
+                    <RowActionMenu ariaLabel={`Actions for task ${t.name || t.id}`} items={items} />
+                  )}
                 </td>
               </tr>
             );
           })}
         </tbody>
       </table>
+      {pager}
       <DelegateTaskModal
         task={delegateTarget}
         triggerRef={delegateTriggerRef}

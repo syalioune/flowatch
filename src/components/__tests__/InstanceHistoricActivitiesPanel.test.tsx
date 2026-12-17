@@ -8,6 +8,14 @@
  */
 
 import "@testing-library/jest-dom/vitest";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, FlowableError, type FlowableHistoricActivity, type FlowablePage } from "../../api";
@@ -60,6 +68,26 @@ const page = (data: FlowableHistoricActivity[]): FlowablePage<FlowableHistoricAc
   sort: "startTime",
   order: "asc",
 });
+
+// Minimal router so <Link to="/tasks/$id"> resolves to an href.
+function renderWithRouter(ui: React.ReactNode) {
+  const rootRoute = createRootRoute({ component: () => <Outlet /> });
+  const indexRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/",
+    component: () => <>{ui}</>,
+  });
+  const taskRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/tasks/$id",
+    component: () => <div>task</div>,
+  });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([indexRoute, taskRoute]),
+    history: createMemoryHistory({ initialEntries: ["/"] }),
+  });
+  return render(<RouterProvider router={router} />);
+}
 
 describe("fetchActivitiesOrNull status-aware probe", () => {
   const real = api.listHistoricActivities;
@@ -212,5 +240,35 @@ describe("<InstanceHistoricActivitiesPanel>", () => {
     await waitFor(() =>
       expect(screen.getByTestId("instance-historic-activities-panel")).toBeInTheDocument(),
     );
+  });
+  it("links an open userTask to its task detail page, but not a completed one", async () => {
+    const base = { activityType: "userTask", processInstanceId: "pi-1" };
+    spy.mockResolvedValue(
+      page([
+        {
+          ...base,
+          id: "h-done",
+          activityId: "check",
+          activityName: "Check stock",
+          taskId: "task-done",
+          startTime: "2026-05-26T09:00:00.000Z",
+          endTime: "2026-05-26T09:30:00.000Z",
+          durationInMillis: 1_800_000,
+        },
+        {
+          ...base,
+          id: "h-open",
+          activityId: "approve",
+          activityName: "Approve order",
+          taskId: "task-open",
+          startTime: "2026-05-26T10:00:00.000Z",
+        },
+      ]),
+    );
+    renderWithRouter(<InstanceHistoricActivitiesPanel instanceId="pi-1" />);
+    const link = await screen.findByTestId("historic-activity-task-link-task-open");
+    expect(link).toHaveAttribute("href", "/tasks/task-open");
+    expect(screen.queryByTestId("historic-activity-task-link-task-done")).toBeNull();
+    expect(screen.getByText("Check stock")).toBeInTheDocument();
   });
 });

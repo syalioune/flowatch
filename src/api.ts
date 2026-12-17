@@ -43,6 +43,7 @@ export type {
   FlowableDmnRuleExecution,
   FlowableEngineInfo,
   FlowableEventSubscription,
+  FlowableExecution,
   FlowableFormProperty,
   FlowableGroup,
   FlowableHistoricActivity,
@@ -51,6 +52,7 @@ export type {
   FlowableHistoricTask,
   FlowableHistoricVariable,
   FlowableHistoricVariableValue,
+  FlowableIdentityLink,
   FlowableJob,
   FlowablePage,
   FlowableProcessDefinition,
@@ -112,7 +114,11 @@ import type {
   FlowableDmnExecutionAudit,
   FlowableEngineInfo,
   FlowableEventSubscription,
+  FlowableExecution,
   FlowableHistoricDecisionExecution,
+  FlowableHistoricProcessInstance,
+  FlowableHistoricTask,
+  FlowableIdentityLink,
   FlowableJob,
   FlowablePage,
   FlowableProcessDefinition,
@@ -128,6 +134,7 @@ import type {
   RequestOpts,
 } from "./api-types";
 import { FlowableError } from "./api-types";
+import { apiKeyHeaders } from "./lib/api-key-header";
 import { type AuthStrategy, BasicAuthStrategy } from "./lib/auth-strategy";
 import { randomId } from "./lib/random-id";
 
@@ -188,8 +195,15 @@ const logCall = (entry: ApiLogEntry): void => {
 };
 
 // Clone-and-redact: keeps the headers object handed to fetch() untouched.
-function redactAuthHeader(headers: Record<string, string>): Record<string, string> {
+// `secretHeaders` (e.g. the API-key header) are redacted wholesale to `***`.
+function redactAuthHeader(
+  headers: Record<string, string>,
+  secretHeaders: string[] = [],
+): Record<string, string> {
   const out = { ...headers };
+  for (const name of secretHeaders) {
+    if (name in out) out[name] = "***";
+  }
   if (out.Authorization) {
     const space = out.Authorization.indexOf(" ");
     out.Authorization = space > 0 ? `${out.Authorization.slice(0, space)} ***` : "***";
@@ -280,6 +294,16 @@ export function getAuthStrategy(): AuthStrategy {
   return authStrategy;
 }
 
+// ── Optional API-key header (independent of the auth strategy) ────────────
+// Returns the active connection's API key ("" → no header). Installed by
+// install-auth-strategy.ts as a LIVE getter (edits apply without re-install);
+// lives outside AuthStrategy on purpose — the key is sent IN ADDITION to the
+// Basic / Bearer / OIDC Authorization header. See lib/api-key-header.ts.
+let apiKeyProvider: () => string = () => "";
+export function setApiKeyProvider(p: () => string): void {
+  apiKeyProvider = p;
+}
+
 // Shared multipart POST envelope used by `uploadDeployment` (Story 9.2) and
 // `addTaskAttachment` file path (Story 21.2). Bypasses `request()` because the
 // body is FormData (non-JSON) but logs via API_LOG identically. `buildFd` is a
@@ -310,7 +334,9 @@ const multipartFetch = async (
     const headers: Record<string, string> = {};
     const authHeader = await authStrategy.authorizationHeader();
     if (authHeader !== null) headers.Authorization = authHeader;
-    entry.headers = redactAuthHeader(headers);
+    const keyHeaders = apiKeyHeaders(apiKeyProvider());
+    Object.assign(headers, keyHeaders);
+    entry.headers = redactAuthHeader(headers, Object.keys(keyHeaders));
     const res = await fetch(url, { method: "POST", headers, body: fd });
     entry.status = res.status;
     entry.ms = Math.round(performance.now() - t0);
@@ -344,7 +370,7 @@ export async function request<T = unknown>(
   path: string,
   opts: RequestOpts = {},
 ): Promise<T> {
-  const { params, body, base, raw, asResponse } = opts;
+  const { params, body, base, raw, asResponse, signal } = opts;
   const root = (base || cfg.baseUrl).replace(/\/$/, "");
   const url = root + path + qs(params);
   const t0 = performance.now();
@@ -367,11 +393,14 @@ export async function request<T = unknown>(
     };
     const authHeader = await authStrategy.authorizationHeader();
     if (authHeader !== null) headers.Authorization = authHeader;
+    const keyHeaders = apiKeyHeaders(apiKeyProvider());
+    Object.assign(headers, keyHeaders);
     if (body) {
       headers["Content-Type"] = "application/json";
     }
     const init: RequestInit = { method, headers };
-    entry.headers = redactAuthHeader(headers);
+    if (signal) init.signal = signal;
+    entry.headers = redactAuthHeader(headers, Object.keys(keyHeaders));
     if (body) {
       init.body = JSON.stringify(body);
       entry.body = captureBody(body);
@@ -516,10 +545,45 @@ const getProcessDefinitionResource = (id: string): Promise<string> =>
 // ── Runtime ───────────────────────────────────────────────────────────────
 const listProcessInstances = (params?: QueryParams) =>
   request<FlowablePage<FlowableProcessInstance>>("GET", "/runtime/process-instances", { params });
+// ── Advanced server-side filtering (POST /query/*) ───────────────────────
+// The engine executes every filter, the pagination (start/size) and the
+// sorting (sort/order) — all carried in the JSON body (PaginateRequest).
+// Bodies are produced by the typed builders in lib/filters/query-builders.ts.
+const queryProcessInstances = (body: object, signal?: AbortSignal) =>
+  request<FlowablePage<FlowableProcessInstance>>("POST", "/query/process-instances", {
+    body,
+    signal,
+  });
+const queryHistoricProcessInstances = (body: object, signal?: AbortSignal) =>
+  request<FlowablePage<FlowableHistoricProcessInstance>>(
+    "POST",
+    "/query/historic-process-instances",
+    { body, signal },
+  );
+const queryTasks = (body: object, signal?: AbortSignal) =>
+  request<FlowablePage<FlowableTask>>("POST", "/query/tasks", { body, signal });
+const queryHistoricTasks = (body: object, signal?: AbortSignal) =>
+  request<FlowablePage<FlowableHistoricTask>>("POST", "/query/historic-task-instances", {
+    body,
+    signal,
+  });
 const getProcessInstance = (id: string) =>
   request<FlowableProcessInstance>("GET", `/runtime/process-instances/${id}`);
 const startProcessInstance = (body: Record<string, unknown>) =>
   request<FlowableProcessInstance>("POST", "/runtime/process-instances", { body });
+// Executions of one process instance: where its tokens currently sit.
+const listExecutions = (params?: QueryParams) =>
+  request<FlowablePage<FlowableExecution>>("GET", "/runtime/executions", { params });
+// Migration document for POST /runtime/process-instances/{id}/migrate.
+// Activities whose id exists in the target definition are mapped
+// automatically by the engine; `activityMappings` is only needed for ids
+// that changed. The engine returns 200 with an empty body.
+export interface ProcessInstanceMigrationDocument {
+  toProcessDefinitionId: string;
+  activityMappings?: { fromActivityId: string; toActivityId: string }[];
+}
+const migrateProcessInstance = (id: string, doc: ProcessInstanceMigrationDocument) =>
+  request<void>("POST", `/runtime/process-instances/${id}/migrate`, { body: doc });
 const deleteProcessInstance = (id: string, reason?: string) =>
   request<void>(
     "DELETE",
@@ -637,6 +701,14 @@ const listTaskAttachments = (taskId: string) =>
   request<FlowableAttachment[]>("GET", `/runtime/tasks/${taskId}/attachments`);
 
 /**
+ * List a runtime task's identity links: assignee, owner, candidate users /
+ * groups, participants. Response is a BARE ARRAY of FlowableIdentityLink.
+ * Verified live on flowable-rest 7.2.0 (unknown task id → 404).
+ */
+const listTaskIdentityLinks = (taskId: string) =>
+  request<FlowableIdentityLink[]>("GET", `/runtime/tasks/${taskId}/identitylinks`);
+
+/**
  * Story 21.2: add an attachment to a runtime task.
  *
  * Discriminated-union payload. The wrapper branches:
@@ -738,6 +810,10 @@ const listTimerJobs = (params?: QueryParams) =>
   request<FlowablePage<FlowableJob>>("GET", "/management/timer-jobs", { params });
 const listDeadLetterJobs = (params?: QueryParams) =>
   request<FlowablePage<FlowableJob>>("GET", "/management/deadletter-jobs", { params });
+// Jobs parked while their process instance is suspended. Separate namespace
+// like timer / dead-letter jobs; read-only here (they resume with the instance).
+const listSuspendedJobs = (params?: QueryParams) =>
+  request<FlowablePage<FlowableJob>>("GET", "/management/suspended-jobs", { params });
 const executeJob = (id: string) =>
   request<void>("POST", `/management/jobs/${id}`, { body: { action: "execute" } });
 // Timer-job IDs live in a different namespace than executable-job IDs in
@@ -1003,19 +1079,23 @@ const pingForConn = async (conn: {
   servicePath?: string | undefined;
   username?: string | undefined;
   password?: string | undefined;
+  apiKey?: string | undefined;
 }): Promise<FlowableEngineInfo> => {
   const sp = conn.servicePath;
   const rawBase = conn.baseUrl.replace(/\/+$/, "");
   const effectiveBase = sp && !rawBase.endsWith(sp) ? rawBase + sp : rawBase;
   const prev = authStrategy;
+  const prevKey = apiKeyProvider;
   authStrategy = new BasicAuthStrategy(() => ({
     username: conn.username ?? "",
     password: conn.password ?? "",
   }));
+  apiKeyProvider = () => conn.apiKey ?? "";
   try {
     return await request<FlowableEngineInfo>("GET", "/management/engine", { base: effectiveBase });
   } finally {
     authStrategy = prev;
+    apiKeyProvider = prevKey;
   }
 };
 
@@ -1050,8 +1130,13 @@ export const api = {
   },
   log: (): ApiLogEntry[] => [...API_LOG],
   // Auth (Story 28.1 — pluggable AuthStrategy seam)
+  queryProcessInstances,
+  queryHistoricProcessInstances,
+  queryTasks,
+  queryHistoricTasks,
   setAuthStrategy,
   getAuthStrategy,
+  setApiKeyProvider,
   // BPMN repository
   listDeployments,
   getDeployment,
@@ -1070,6 +1155,8 @@ export const api = {
   getProcessInstance,
   startProcessInstance,
   deleteProcessInstance,
+  migrateProcessInstance,
+  listExecutions,
   getProcessInstanceVariables,
   updateInstanceVariables,
   deleteInstanceVariable,
@@ -1079,6 +1166,7 @@ export const api = {
   updateTask,
   getTaskVariables,
   listTaskAttachments,
+  listTaskIdentityLinks,
   addTaskAttachment,
   getTaskAttachmentContent,
   deleteTaskAttachment,
@@ -1091,6 +1179,7 @@ export const api = {
   getJob,
   listTimerJobs,
   listDeadLetterJobs,
+  listSuspendedJobs,
   executeJob,
   executeTimerJob,
   rescheduleTimerJob,

@@ -413,6 +413,15 @@ describe("loadConnections — v1 → v2 migration (Story 34.1)", () => {
     expect(c?.dmnPath).toBe("/custom-dmn");
   });
 
+  it("keeps a string apiKey and silent-drops a corrupt one (connection survives)", () => {
+    seedV1({ apiKey: "k" });
+    expect(loadConnections().connections[0]?.apiKey).toBe("k");
+    seedV1({ apiKey: 42 });
+    const c = loadConnections().connections[0];
+    expect(c?.id).toBe("c1");
+    expect(c?.apiKey).toBeUndefined();
+  });
+
   it("silent-drops a corrupt (non-string) prefix shape to undefined", () => {
     seedV1({ dmnPath: 42, appPath: { foo: 1 } });
     const c = loadConnections().connections[0];

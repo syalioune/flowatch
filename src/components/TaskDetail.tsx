@@ -21,6 +21,7 @@ import { NAV_INVALIDATE_COUNTS } from "../lib/nav-events";
 import { useApi } from "../lib/useApi";
 import { TaskAttachmentsPanel } from "./TaskAttachmentsPanel";
 import { classifyTaskForm, TaskFormPanel } from "./TaskFormPanel";
+import { TaskIdentityLinksPanel } from "./TaskIdentityLinksPanel";
 
 interface Props {
   task: FlowableTask;
@@ -238,6 +239,10 @@ export function TaskDetail({ task, reload }: Props) {
           </table>
         </div>
       </div>
+
+      {/* Keyed on assignee/owner: claim, delegate and edit change the
+          task's identity links, so the panel refetches after reload(). */}
+      <TaskIdentityLinksPanel key={`${t.assignee ?? ""}|${t.owner ?? ""}`} taskId={t.id} />
 
       <TaskFormPanel taskId={t.id} task={task} onSubmitted={() => navigate({ to: "/tasks" })} />
 

@@ -1,138 +1,196 @@
 // SPDX-License-Identifier: Apache-2.0
 
 /**
- * Unit suite for the `/instances` route loader (Story 10.1 AC-1).
+ * Unit suite for the `/instances` route loader (Story 10.1 + advanced
+ * server-side filtering).
  *
- * Mirrors the 9.1 (route-deployments-index.test.ts) and 9.4
- * (route-definitions-index.test.ts) precedent: the loader is the smallest
- * piece of route-bound logic worth pinning; the four-state UI is exercised
- * by the E2E suite (e2e/instances-list.spec.ts). Here we lock the request
- * shape (size 50, sort startTime desc, tenantId-omission) so a future
- * refactor can't silently change it.
- *
- * Extended: the loader now also runs a PARALLEL fetch of
- * `historic-activity-instances?finished=false` so the Activity column can
- * show the real active-activities summary (the engine's lead `activityId`
- * is often null on parallel-branch instances). The two fetches go via
- * `Promise.all`; the loader returns `{ instances, activeActivities }`.
+ * Per Pattern P-009 the engine is mocked at the HTTP layer (window.fetch):
+ * every assertion is made against the OUTGOING request — URL, method and the
+ * JSON body that Flowable receives — so a filter that would not reach the
+ * engine fails here.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { FlowableHistoricActivity, FlowablePage, FlowableProcessInstance } from "../api";
-import * as apiModule from "../api";
+import type { FlowableHistoricActivity } from "../api";
+import { api } from "../api";
+import { resetEngineCapabilitiesCache } from "../lib/filters/engine-capabilities";
+import {
+  clearFilterSessions,
+  clearListViews,
+  updateFilterSession,
+} from "../lib/filters/filter-store";
+import { FilterValidationError } from "../lib/filters/list-search";
+import { emptyInstanceFilters, type InstanceFilters } from "../lib/filters/query-builders";
 import { groupActivitiesByInstance, loadProcessInstances } from "../routes/instances/index";
 
-type ListInstancesFn = typeof apiModule.api.listProcessInstances;
-type ListActivitiesFn = typeof apiModule.api.listHistoricActivities;
+const BASE = "http://engine.test/flowable-rest/service";
+let engineVersion = "7.2.0";
+let fetchMock: ReturnType<typeof vi.fn>;
 
-const instancesPage: FlowablePage<FlowableProcessInstance> = {
-  data: [],
-  total: 0,
-  start: 0,
-  size: 50,
-  sort: "startTime",
-  order: "desc",
-};
+const json = (body: unknown) =>
+  new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { "content-type": "application/json" },
+  });
+const page = (total = 0) => ({ data: [], total, start: 0, size: 50, sort: "x", order: "desc" });
 
-const activitiesPage: FlowablePage<FlowableHistoricActivity> = {
-  data: [],
-  total: 0,
-  start: 0,
-  size: 500,
-  sort: "startTime",
-  order: "asc",
-};
+const calls = () =>
+  fetchMock.mock.calls.map(([url, init]) => ({
+    url: String(url),
+    method: (init as RequestInit | undefined)?.method ?? "GET",
+    body: (init as RequestInit | undefined)?.body
+      ? JSON.parse(String((init as RequestInit).body))
+      : undefined,
+    signal: (init as RequestInit | undefined)?.signal,
+  }));
+const queryCalls = () => calls().filter((c) => c.url.includes("/query/"));
+
+const applyFilters = (patch: Partial<InstanceFilters>) =>
+  updateFilterSession("instances", emptyInstanceFilters, (s) => ({
+    ...s,
+    applied: { ...emptyInstanceFilters(), ...patch },
+  }));
+
+beforeEach(() => {
+  engineVersion = "7.2.0";
+  api.setConfig({ baseUrl: BASE, username: "rest-admin", password: "test", tenantId: "" });
+  resetEngineCapabilitiesCache();
+  clearFilterSessions();
+  clearListViews();
+  fetchMock = vi.fn(async (url: string) => {
+    if (url.endsWith("/management/engine"))
+      return json({ name: "default", version: engineVersion });
+    if (url.includes("/history/historic-activity-instances")) return json(page());
+    if (url.includes("/query/")) return json(page(3));
+    return new Response("not mocked", { status: 500 });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  api.setConfig({ tenantId: "" });
+});
 
 describe("/instances route loader", () => {
-  const realConfig = apiModule.api.config;
-  const realList = apiModule.api.listProcessInstances;
-  const realListActivities = apiModule.api.listHistoricActivities;
-  let lastInstancesParams: unknown = null;
-  let lastActivitiesParams: unknown = null;
-
-  beforeEach(() => {
-    lastInstancesParams = null;
-    lastActivitiesParams = null;
-    (apiModule.api as unknown as { listProcessInstances: ListInstancesFn }).listProcessInstances =
-      vi.fn((p: unknown) => {
-        lastInstancesParams = p;
-        return Promise.resolve(instancesPage);
-      }) as unknown as ListInstancesFn;
-    (
-      apiModule.api as unknown as { listHistoricActivities: ListActivitiesFn }
-    ).listHistoricActivities = vi.fn((p: unknown) => {
-      lastActivitiesParams = p;
-      return Promise.resolve(activitiesPage);
-    }) as unknown as ListActivitiesFn;
+  it("POSTs /query/process-instances with paging + default sort (size 50, startTime desc)", async () => {
+    const data = await loadProcessInstances();
+    expect(queryCalls()).toEqual([
+      expect.objectContaining({
+        url: `${BASE}/query/process-instances`,
+        method: "POST",
+        body: { start: 0, size: 50, sort: "startTime", order: "desc" },
+      }),
+    ]);
+    expect(data.instances.total).toBe(3);
+    expect(data.target).toBe("runtime-process");
   });
 
-  afterEach(() => {
-    (apiModule.api as unknown as { listProcessInstances: typeof realList }).listProcessInstances =
-      realList;
-    (
-      apiModule.api as unknown as { listHistoricActivities: typeof realListActivities }
-    ).listHistoricActivities = realListActivities;
-    (apiModule.api as unknown as { config: typeof realConfig }).config = realConfig;
-  });
-
-  it("calls listProcessInstances with the AC-1 defaults (size 50, sort startTime desc)", async () => {
-    (apiModule.api as unknown as { config: () => apiModule.FlowableConfig }).config = () => ({
-      baseUrl: "http://x/y",
-      username: "u",
-      password: "p",
-      tenantId: "",
-    });
-    const out = await loadProcessInstances();
-    expect(lastInstancesParams).toMatchObject({ size: 50, sort: "startTime", order: "desc" });
-    expect(out.instances).toBe(instancesPage);
-  });
-
-  it("OMITS tenantId when cfg.tenantId is empty", async () => {
-    (apiModule.api as unknown as { config: () => apiModule.FlowableConfig }).config = () => ({
-      baseUrl: "http://x/y",
-      username: "u",
-      password: "p",
-      tenantId: "",
-    });
+  it("OMITS tenantId when cfg.tenantId is empty, PASSES it when set", async () => {
     await loadProcessInstances();
-    expect(Object.keys(lastInstancesParams as object)).not.toContain("tenantId");
-  });
-
-  it("PASSES tenantId when cfg.tenantId is non-empty", async () => {
-    (apiModule.api as unknown as { config: () => apiModule.FlowableConfig }).config = () => ({
-      baseUrl: "http://x/y",
-      username: "u",
-      password: "p",
-      tenantId: "acme",
-    });
+    expect(queryCalls()[0]?.body).not.toHaveProperty("tenantId");
+    api.setConfig({ tenantId: "acme" });
     await loadProcessInstances();
-    expect((lastInstancesParams as { tenantId?: string }).tenantId).toBe("acme");
+    expect(queryCalls()[1]?.body.tenantId).toBe("acme");
   });
 
   it("ALSO fetches active historic-activity-instances (finished=false) in parallel", async () => {
-    (apiModule.api as unknown as { config: () => apiModule.FlowableConfig }).config = () => ({
-      baseUrl: "http://x/y",
-      username: "u",
-      password: "p",
-      tenantId: "",
+    await loadProcessInstances();
+    const act = calls().find((c) => c.url.includes("/history/historic-activity-instances"));
+    expect(act?.url).toContain("finished=false");
+    expect(act?.url).toContain("size=500");
+  });
+
+  it("sends every applied filter to the engine (business key, definition key, variables)", async () => {
+    applyFilters({
+      businessKey: "123456",
+      processDefinitionKey: "transportProcess",
+      variables: [
+        {
+          id: "a",
+          scope: "process",
+          name: "companyId",
+          operator: "equals",
+          type: "integer",
+          value: "34",
+        },
+        {
+          id: "b",
+          scope: "process",
+          name: "approved",
+          operator: "equals",
+          type: "boolean",
+          value: "false",
+        },
+      ],
     });
-    const out = await loadProcessInstances();
-    expect(lastActivitiesParams).toEqual({
-      finished: false,
-      size: 500,
+    await loadProcessInstances();
+    expect(queryCalls()[0]?.body).toEqual({
+      start: 0,
+      size: 50,
       sort: "startTime",
+      order: "desc",
+      processBusinessKey: "123456",
+      processDefinitionKey: "transportProcess",
+      variables: [
+        { name: "companyId", operation: "equals", value: 34, type: "integer" },
+        { name: "approved", operation: "equals", value: false, type: "boolean" },
+      ],
     });
-    expect(out.activeActivities).toBe(activitiesPage);
+  });
+
+  it("status Completed → POST /query/historic-process-instances with finished:true", async () => {
+    applyFilters({ status: "completed", businessKey: "BK" });
+    const data = await loadProcessInstances({ sort: "endTime" });
+    const q = queryCalls()[0];
+    expect(q?.url).toBe(`${BASE}/query/historic-process-instances`);
+    expect(q?.body).toMatchObject({ finished: true, processBusinessKey: "BK", sort: "endTime" });
+    expect(data.target).toBe("historic-process");
+  });
+
+  it("server-side pagination + sorting from the URL view", async () => {
+    await loadProcessInstances({ page: 3, size: 25, sort: "businessKey", order: "asc" });
+    expect(queryCalls()[0]?.body).toMatchObject({
+      start: 50,
+      size: 25,
+      sort: "businessKey",
+      order: "asc",
+    });
+  });
+
+  it("forwards the loader AbortSignal to the query request", async () => {
+    const ctrl = new AbortController();
+    await loadProcessInstances({}, ctrl.signal);
+    expect(queryCalls()[0]?.signal).toBe(ctrl.signal);
+  });
+
+  it("an unsupported filter is NOT sent: the loader throws with the reason (6.7 engine)", async () => {
+    engineVersion = "6.7.3-SNAPSHOT";
+    applyFilters({ processDefinitionName: "Trans%" });
+    await expect(loadProcessInstances()).rejects.toBeInstanceOf(FilterValidationError);
+    expect(queryCalls()).toEqual([]);
+  });
+
+  it("sort=businessKey on a 6.7 runtime query is rejected, not silently changed", async () => {
+    engineVersion = "6.7.3-SNAPSHOT";
+    await expect(loadProcessInstances({ sort: "businessKey" })).rejects.toThrow(/Business key/);
+    expect(queryCalls()).toEqual([]);
+  });
+
+  it("asks the engine version once per connection", async () => {
+    await loadProcessInstances();
+    await loadProcessInstances({ page: 2 });
+    expect(calls().filter((c) => c.url.endsWith("/management/engine"))).toHaveLength(1);
   });
 });
 
 describe("groupActivitiesByInstance helper", () => {
-  const mk = (id: string, processInstanceId: string | undefined): FlowableHistoricActivity => ({
+  const a = (id: string, pid?: string): FlowableHistoricActivity => ({
     id,
-    activityId: `act_${id}`,
+    activityId: id,
     activityType: "userTask",
-    startTime: "2026-05-26T10:00:00.000Z",
-    ...(processInstanceId !== undefined ? { processInstanceId } : {}),
+    startTime: "2026-01-01T00:00:00Z",
+    ...(pid ? { processInstanceId: pid } : {}),
   });
 
   it("returns an empty map for no activities", () => {
@@ -140,18 +198,12 @@ describe("groupActivitiesByInstance helper", () => {
   });
 
   it("buckets by processInstanceId, preserving order", () => {
-    const a = mk("1", "pi-1");
-    const b = mk("2", "pi-2");
-    const c = mk("3", "pi-1");
-    const grouped = groupActivitiesByInstance([a, b, c]);
-    expect(grouped.get("pi-1")).toEqual([a, c]);
-    expect(grouped.get("pi-2")).toEqual([b]);
-    expect(grouped.size).toBe(2);
+    const m = groupActivitiesByInstance([a("1", "p1"), a("2", "p2"), a("3", "p1")]);
+    expect(m.get("p1")?.map((x) => x.id)).toEqual(["1", "3"]);
+    expect(m.get("p2")?.map((x) => x.id)).toEqual(["2"]);
   });
 
   it("drops activities without a processInstanceId", () => {
-    const a = mk("1", undefined);
-    const grouped = groupActivitiesByInstance([a]);
-    expect(grouped.size).toBe(0);
+    expect(groupActivitiesByInstance([a("1")]).size).toBe(0);
   });
 });

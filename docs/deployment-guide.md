@@ -77,6 +77,30 @@ Operators are responsible for ensuring `ALLOWED_ORIGIN` is:
 
 Operators running their own `flowable-rest:7.2.0` no longer need a nginx sidecar. Add the five env vars above to your Flowable deployment (Docker, Kubernetes env, Spring `application.properties`, etc.) and point Flowatch at your engine directly. See [docs/compat.md](compat.md) for the live verification results.
 
+## API gateway / API-key header
+
+If Flowable sits behind an API gateway that expects an API key (e.g. Gravitee, Kong), set the key per connection in **Settings → Connection → Add / Edit → "API key (optional)"**. Flowatch then sends it in a custom header **in addition to** the normal Basic / Bearer / OIDC `Authorization` header. A blank field sends no header.
+
+The header name defaults to `X-APIKey` and is set at **build time** via `VITE_APIKEY_HEADER`. It applies to all connections:
+
+```bash
+# dev server (or put the line into .env.local, which is gitignored)
+VITE_APIKEY_HEADER=x-gravitee-api-key npm run dev
+
+# static build
+VITE_APIKEY_HEADER=x-gravitee-api-key npm run build
+
+# Docker image
+docker build --build-arg VITE_APIKEY_HEADER=x-gravitee-api-key -t flowatch:gravitee .
+```
+
+Notes:
+
+- Vite bakes the name into the bundle, so changing it needs a rebuild or a dev-server restart. The published image (`make engine-up-flowatch`) always uses `X-APIKey`.
+- An empty or invalid name, or `Authorization`, falls back to `X-APIKey`. The connection modal shows the effective name ("sent as … header").
+- **CORS:** the custom header triggers a browser preflight. Add it to the gateway's `Access-Control-Allow-Headers`. When it goes straight to Flowable, add it to `FLOWABLE_REST_APP_CORS_ALLOWEDHEADERS`, e.g. `Authorization,Content-Type,Accept,x-gravitee-api-key`.
+- The key is stored in plaintext in the browser's `localStorage`, like the Basic password. It is shown as `***` in the API Inspector and left out of "Copy as curl".
+
 ## Production deployment
 
 There is no committed production Dockerfile or CI pipeline. To deploy:

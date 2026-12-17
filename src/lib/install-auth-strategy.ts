@@ -52,6 +52,9 @@ const activeBearerToken = (): string => {
   return c?.authStrategyConfig?.kind === "bearer" ? c.authStrategyConfig.config.token : "";
 };
 
+/** Live-read the active connection's optional API key (any auth kind). */
+const activeApiKey = (): string => getActiveConnection()?.apiKey ?? "";
+
 /**
  * Read the active connection's `authStrategyConfig.kind` and install the
  * matching {@link AuthStrategy} into the api funnel. Defaults to `basic` when
@@ -81,6 +84,8 @@ export function installStrategyForActiveConnection(): void {
       });
   }
   api.setAuthStrategy(strategy);
+  // The API-key header is orthogonal to the strategy: installed for every kind.
+  api.setApiKeyProvider(activeApiKey);
 }
 
 /**
