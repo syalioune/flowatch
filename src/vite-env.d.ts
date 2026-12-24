@@ -10,3 +10,8 @@ declare module "*?raw" {
   const content: string;
   export default content;
 }
+
+interface ImportMetaEnv {
+  /** Header name for the optional per-connection API key (default `X-APIKey`). */
+  readonly VITE_APIKEY_HEADER?: string;
+}

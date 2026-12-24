@@ -46,7 +46,8 @@ Each Flowable engine module exposes a separate REST root URL. From this image:
 | FR-15..18 | `/runtime/process-instances` + `/variables` | ✅ | List, start, cancel, vars read |
 | FR-20..21 | `/runtime/tasks` + action POST | ✅ | claim/complete/delegate/resolve/unclaim |
 | FR-22 | `/form/form-data` | ✅ | Task forms render+submit work |
-| FR-24..27 | `/management/jobs`, `/management/timer-jobs`, `/management/deadletter-jobs`, exception-stacktrace | ✅ | |
+| FR-24..27 | `/management/jobs`, `/management/timer-jobs`, `/management/deadletter-jobs`, `/management/suspended-jobs`, exception-stacktrace | ✅ | All four accept `processInstanceId` (instance Jobs tab). |
+| Instance migration | `POST /runtime/process-instances/{id}/migrate` | ✅ | Verified on 7.x: `200`, empty body. `…/migrate/validate` does not exist per instance. |
 | FR-28 | `/history/historic-*` | ✅ | |
 | FR-30..31 | `/identity/users`, `/identity/groups`, `listTenants` synth from `/repository/deployments` | ✅ | |
 | FR-32..34 | `/dmn-api/dmn-repository/*`, `/dmn-api/dmn-rule/execute` | ✅ | DMN sub-app live |
@@ -87,7 +88,7 @@ Each Flowable engine module exposes a separate REST root URL. From this image:
 | `/runtime/tasks/{id}/comments` | ✅ | Task-level comments work. Could feed a future "add comment to task" UI. |
 | `/runtime/process-instances/{id}/comments` | ❌ | "No endpoint". Process-instance-level comments not exposed. |
 | `/history/historic-task-instances/{id}/comments` | ❌ | Historical comments not exposed. |
-| `/runtime/tasks/{id}/identitylinks` | ✅ | Allows querying / adding / removing candidate users and groups on a task. Useful for FR-44 (task edit). |
+| `/runtime/tasks/{id}/identitylinks` | ✅ | Allows querying / adding / removing candidate users and groups on a task. Useful for FR-44 (task edit). Listing is live-verified on 7.2.0 and shown read-only in the Identity links panel on `/tasks/$id`. |
 | `/repository/process-definitions/{id}/identitylinks` | ✅ | Same for definition-level identity links (who can start a process). |
 | **Native CORS via `flowable.rest.app.cors.*` env vars (NFR-31 / Story 34.2)** | ✅ | **Live-verified 2026-06-17.** Working env-var set: `FLOWABLE_REST_APP_CORS_ENABLED=true`, `FLOWABLE_REST_APP_CORS_ALLOWEDORIGINS=<origin>`, `FLOWABLE_REST_APP_CORS_ALLOWEDHEADERS=Authorization,Content-Type,Accept`, `FLOWABLE_REST_APP_CORS_ALLOWEDMETHODS=GET,POST,PUT,DELETE,OPTIONS`, `FLOWABLE_REST_APP_CORS_ALLOWCREDENTIALS=true`. OPTIONS preflight returns `Access-Control-Allow-Origin`, `Access-Control-Allow-Headers: authorization, content-type, accept`, `Access-Control-Allow-Credentials: true` (HTTP 200). Authed cross-origin GET returns 200 with `Access-Control-Allow-Origin`. Spring relaxed-binding: hyphens within a property segment collapse (`allowed-origins` → `ALLOWEDORIGINS`). nginx sidecar removed (Story 34.2). |
 

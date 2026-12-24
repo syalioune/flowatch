@@ -10,6 +10,7 @@ import { buildCurlCommand, CURL_MULTIPART, CURL_UNSERIALIZABLE } from "./lib/cur
 import { errorStatus } from "./lib/error";
 import { randomId } from "./lib/random-id";
 import { type RouteEndpoint, useRouteMeta } from "./lib/route-meta";
+import { getActiveConnection } from "./lib/saved-connections";
 
 interface ApiLogEvent extends CustomEvent<ApiLogEntry> {}
 interface AppToastEvent
@@ -1108,7 +1109,11 @@ export const ApiInspector = ({
                       )}
                       <div className="log-row-detail-actions" data-entry-id={e.id}>
                         {(() => {
-                          const cmd = buildCurlCommand(e, api.config());
+                          const cmd = buildCurlCommand(
+                            e,
+                            api.config(),
+                            getActiveConnection()?.apiKey,
+                          );
                           if (cmd === CURL_MULTIPART) {
                             return (
                               <span className="log-row-detail-note">

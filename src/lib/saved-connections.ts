@@ -51,6 +51,14 @@ export interface SavedConnection {
   tenantId: string;
   /** Story 23.2 reserves; 23.1 leaves typed-but-unread. */
   authStrategyConfig?: AuthStrategyConfig | undefined;
+  /**
+   * Optional API key sent in a custom header (default `X-APIKey`, see
+   * lib/api-key-header.ts) IN ADDITION to the auth strategy's Authorization
+   * header — for gateways in front of flowable-rest. Plaintext in
+   * localStorage, like the Basic password / Bearer token. `undefined` is
+   * accepted so `updateConnection` can tombstone a cleared key.
+   */
+  apiKey?: string | undefined;
   // Story 34.1 — per-sub-app URI prefix overrides (FR-59). Blank/undefined →
   // the *Base() helper's standard flowable-rest:7.2.0 default. Single
   // leading-slash-normalized URI segments, NOT full URLs. `undefined` is an
@@ -208,6 +216,11 @@ export function loadConnections(): SavedConnectionsState {
       }
       // Story 34.1: narrow each present prefix field; silent-drop corrupt shapes.
       const conn = c as unknown as Record<string, unknown>;
+      // Optional API key: silent-drop a non-string shape (the connection survives).
+      if (conn.apiKey !== undefined && typeof conn.apiKey !== "string") {
+        delete conn.apiKey;
+        prefixModified = true;
+      }
       for (const field of PREFIX_FIELDS) {
         if (conn[field] === undefined) continue;
         const norm = normalizePrefix(conn[field]);

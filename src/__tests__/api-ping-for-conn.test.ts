@@ -61,6 +61,28 @@ describe("api.pingForConn", () => {
     expect(url).toBe("http://staging:8080/flowable-rest/service/management/engine");
   });
 
+  it("sends the tested connection's API key on the ping only, without touching the global provider", async () => {
+    fetchMock.mockResolvedValueOnce(mockEngineInfo());
+    const provider = vi.fn(() => "ACTIVE-KEY");
+    api.setApiKeyProvider(provider);
+    try {
+      await api.pingForConn({
+        baseUrl: "http://staging:8080/flowable-rest/service",
+        username: "admin",
+        // gitguardian:ignore - test fixture, not a real secret
+        password: "secret",
+        // gitguardian:ignore - test fixture, not a real secret
+        apiKey: "TESTED-KEY",
+      });
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      const headers = init.headers as Record<string, string>;
+      expect(headers["X-APIKey"]).toBe("TESTED-KEY");
+      expect(provider).not.toHaveBeenCalled();
+    } finally {
+      api.setApiKeyProvider(() => "");
+    }
+  });
+
   it("appends servicePath to baseUrl when baseUrl does not already end with it", async () => {
     fetchMock.mockResolvedValueOnce(mockEngineInfo());
     await api.pingForConn({

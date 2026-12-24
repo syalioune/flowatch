@@ -336,26 +336,38 @@ async function setupMocks(page: Page, path: string): Promise<void> {
     );
   }
   if (path === "/instances") {
-    await page.route(
+    // The list queries POST /query/process-instances (advanced server-side
+    // filters); the runtime GET remains for the sidebar count.
+    for (const glob of [
       "**/flowable-rest/service/runtime/process-instances**",
-      (route) =>
-        void route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: jsonPage(FIXTURES.instances),
-        }),
-    );
+      "**/flowable-rest/service/query/process-instances**",
+    ]) {
+      await page.route(
+        glob,
+        (route) =>
+          void route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: jsonPage(FIXTURES.instances),
+          }),
+      );
+    }
   }
   if (path === "/tasks") {
-    await page.route(
+    for (const glob of [
       "**/flowable-rest/service/runtime/tasks**",
-      (route) =>
-        void route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: jsonPage(FIXTURES.tasks),
-        }),
-    );
+      "**/flowable-rest/service/query/tasks**",
+    ]) {
+      await page.route(
+        glob,
+        (route) =>
+          void route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: jsonPage(FIXTURES.tasks),
+          }),
+      );
+    }
   }
   if (path === "/jobs") {
     await page.route(

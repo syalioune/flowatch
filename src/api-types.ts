@@ -71,6 +71,15 @@ export interface RequestOpts {
   // method (`.blob()` / `.arrayBuffer()`). Mutually exclusive with `raw` — if
   // both are set, `asResponse` wins.
   asResponse?: boolean | undefined;
+  /**
+   * Optional abort signal forwarded to the underlying fetch call. Used by the advanced-filter
+   * list screens so a superseded query (newer filter / page / sort) is
+   * cancelled instead of racing the latest one. An aborted call is logged like
+   * any other network failure (status 0) and rejects with the AbortError.
+   */
+  signal?: AbortSignal | undefined;
+  /** Per-call API key (overrides the active connection's) — used by connection test pings. */
+  apiKey?: string | undefined;
 }
 
 export class FlowableError extends Error {
@@ -155,6 +164,18 @@ export interface FlowableAppDefinition {
 
 // `url` is the engine-side content URL for file attachments (e.g.
 // /runtime/tasks/{id}/attachments/{aid}/content).
+/**
+ * Identity link on a runtime task (GET /runtime/tasks/{id}/identitylinks).
+ * Exactly one of `user` / `group` is set; the other comes back as null.
+ * `type` is "assignee", "owner", "candidate", "participant" or a custom type.
+ */
+export interface FlowableIdentityLink {
+  url?: string;
+  user?: string | null;
+  group?: string | null;
+  type: string;
+}
+
 export interface FlowableAttachment {
   id: string;
   name?: string;
@@ -431,12 +452,26 @@ export interface FlowableHistoricProcessInstance extends FlowableProcessInstance
   durationInMillis?: number;
 }
 
+// GET /runtime/executions row. `activityId` is the activity the execution
+// currently sits in (null for the process-instance root and idle scopes).
+export interface FlowableExecution {
+  id: string;
+  parentId?: string | null;
+  superExecutionId?: string | null;
+  processInstanceId?: string;
+  activityId?: string | null;
+  suspended?: boolean;
+  tenantId?: string;
+}
+
 export interface FlowableHistoricActivity {
   id: string;
   activityId: string;
   activityName?: string;
   activityType: string;
   processInstanceId?: string;
+  /** Set on userTask activities: the id of the task the activity created. */
+  taskId?: string;
   startTime: string;
   endTime?: string;
   durationInMillis?: number;
@@ -467,4 +502,15 @@ export interface FlowableHistoricVariable {
 export interface FlowableHistoricTask extends FlowableTask {
   endTime?: string;
   durationInMillis?: number;
+}
+
+/**
+ * Migration document for POST /runtime/process-instances/{id}/migrate.
+ * Activities whose id exists in the target definition are mapped
+ * automatically by the engine; `activityMappings` is only needed for ids
+ * that changed. The engine returns 200 with an empty body.
+ */
+export interface ProcessInstanceMigrationDocument {
+  toProcessDefinitionId: string;
+  activityMappings?: { fromActivityId: string; toActivityId: string }[];
 }

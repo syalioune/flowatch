@@ -34,7 +34,10 @@ services:
       # credentials enabled. Note: no fail-fast on a malformed ALLOWED_ORIGIN — see docs/deployment-guide.md.
       FLOWABLE_REST_APP_CORS_ENABLED: "true"
       FLOWABLE_REST_APP_CORS_ALLOWEDORIGINS: ${ALLOWED_ORIGIN:-http://localhost:5173}
-      FLOWABLE_REST_APP_CORS_ALLOWEDHEADERS: Authorization,Content-Type,Accept
+      # The optional per-connection API-key header (FR-61) is a non-simple header, so the browser
+      # preflight needs it whitelisted. Keep APIKEY_HEADER equal to the VITE_APIKEY_HEADER the SPA
+      # was built with (default X-APIKey).
+      FLOWABLE_REST_APP_CORS_ALLOWEDHEADERS: Authorization,Content-Type,Accept,${APIKEY_HEADER:-X-APIKey}
       FLOWABLE_REST_APP_CORS_ALLOWEDMETHODS: GET,POST,PUT,DELETE,OPTIONS
       FLOWABLE_REST_APP_CORS_ALLOWCREDENTIALS: "true"
     healthcheck:

@@ -206,4 +206,22 @@ describe("buildCurlCommand", () => {
     expect(buildCurlCommand(e, cfg)).not.toBe("");
     expect(buildCurlCommand(e, cfg)).toContain("-X GET");
   });
+
+  it("re-injects the real API key under the logged header name (redacted in the log)", () => {
+    const out = buildCurlCommand(
+      entry({ headers: { Accept: "application/json", "X-APIKey": "***" } }),
+      cfg,
+      // gitguardian:ignore - test fixture, not a real secret
+      "gw-key'1",
+    );
+    expect(out).toContain(`-H 'X-APIKey: gw-key'\\''1'`);
+    expect(out).not.toContain("***");
+  });
+
+  it("omits the API-key header when the request did not carry it or no key is set", () => {
+    expect(buildCurlCommand(entry({}), cfg, "k")).not.toMatch(/apikey/i);
+    expect(
+      buildCurlCommand(entry({ headers: { Accept: "application/json", "X-APIKey": "***" } }), cfg),
+    ).not.toMatch(/apikey/i);
+  });
 });
