@@ -277,7 +277,8 @@ export const DmnModeler = ({ initialDecisionId }: DmnModelerProps) => {
     try {
       m = new DmnModelerClass({
         container: containerRef.current as HTMLElement,
-        keyboard: { bindTo: window },
+        // dmn-js 17 (diagram-js 15): keyboard binding is implicit (canvas
+        // focus); `keyboard: { bindTo: window }` is no longer supported.
       });
     } catch (e) {
       setError(String(e));

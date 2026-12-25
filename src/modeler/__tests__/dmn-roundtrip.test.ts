@@ -17,7 +17,7 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import DmnModdle from "dmn-moddle";
+import { DmnModdle } from "dmn-moddle";
 import { describe, expect, it } from "vitest";
 
 // biome-ignore lint/suspicious/noExplicitAny: dmn-moddle BO shapes are dynamic

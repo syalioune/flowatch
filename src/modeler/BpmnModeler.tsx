@@ -239,7 +239,9 @@ export const BpmnModeler = ({ initialDefinitionId }: BpmnModelerProps) => {
       // @migration-any: bpmn-js constructor accepts `container: HTMLElement`.
       m = new BpmnModelerClass({
         container: containerRef.current as HTMLElement,
-        keyboard: { bindTo: window },
+        // bpmn-js 18 (diagram-js 15): keyboard binding is implicit — shortcuts
+        // are bound to the canvas and fire while it has focus. The former
+        // `keyboard: { bindTo: window }` option is rejected with a console error.
         // Story 30.1: register the Flowable moddle descriptor so every
         // flowable: attribute + extensionElements child is TYPED — the
         // load-bearing round-trip foundation (FR-38 / D-8 / ADR-006).

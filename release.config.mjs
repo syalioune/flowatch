@@ -541,9 +541,10 @@ function themeSort(a, b) {
 // release startup.
 //
 // Note: the conventionalcommits preset exposes its writer config under
-// `cfg.writerOpts` in the v7 series (the version pinned by
-// release-notes-generator v12 in this repo) and under `cfg.writer` in
-// v8+. Tolerate both so the config keeps working across upgrades.
+// `cfg.writerOpts` in the v7 series (release-notes-generator v12) and
+// under `cfg.writer` in v8+ (the series this repo is on, required by
+// commit-analyzer v13 / release-notes-generator v14). Tolerate both so
+// the config keeps working across upgrades.
 const presetCfg = await conventionalCommitsPreset({ types });
 const presetWriter = presetCfg.writerOpts ?? presetCfg.writer;
 const presetTransform = presetWriter.transform;

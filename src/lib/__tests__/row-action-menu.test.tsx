@@ -18,10 +18,10 @@
 import "@testing-library/jest-dom/vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, type Mock, vi } from "vitest";
 import { RowActionMenu } from "../row-action-menu";
 
-const items = (selects: Record<string, ReturnType<typeof vi.fn>>) => [
+const items = (selects: Record<string, Mock<() => void>>) => [
   { label: "Delete (cascade)", onSelect: selects.cascade ?? vi.fn(), danger: true },
   { label: "Delete (no cascade)", onSelect: selects.noCascade ?? vi.fn(), danger: true },
 ];

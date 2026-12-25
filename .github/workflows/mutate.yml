@@ -38,7 +38,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
 
       - name: Setup Node.js
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
@@ -49,8 +49,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Vitest auto-discovers `vitest.workspace.ts` which defines a
-      # `browser` project running on Playwright Chromium. Stryker
+      # `vitest.config.ts` declares a `browser` project (test.projects)
+      # running on Playwright Chromium. Stryker
       # invokes vitest's full project graph during its initial dry
       # run, so it tries to spin up Chromium even though `src/api.ts`
       # is exercised only by the node/jsdom project. Install Chromium

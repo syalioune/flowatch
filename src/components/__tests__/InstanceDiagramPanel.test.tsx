@@ -61,11 +61,16 @@ const {
     addMarker: addMarkerMock,
     removeMarker: removeMarkerMock,
   });
-  const viewerCtor = vi.fn().mockImplementation(() => ({
-    importXML: importXMLMock,
-    get: canvasGetMock,
-    destroy: destroyMock,
-  }));
+  // Vitest 4: a mock invoked with `new` needs a constructable implementation
+  // (`function` / `class`) — an arrow function throws "not a constructor".
+  // biome-ignore lint/complexity/useArrowFunction: must be constructable
+  const viewerCtor = vi.fn().mockImplementation(function () {
+    return {
+      importXML: importXMLMock,
+      get: canvasGetMock,
+      destroy: destroyMock,
+    };
+  });
   return {
     importXMLMock,
     zoomMock,

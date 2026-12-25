@@ -94,7 +94,11 @@ test("remove user from group via group detail page", async ({ page }) => {
   await expect(memberRow).toBeVisible();
   page.once("dialog", (dialog) => dialog.accept());
   await memberRow.getByTestId(`remove-member-${E2E_USER}`).click();
-  await expect(page.locator("text=/Removed|Failed to remove/i")).toBeVisible();
+  // Scope to the toast — the row can also show a "removed" badge, which
+  // makes a bare text locator match two elements and trip strict mode.
+  await expect(
+    page.locator(".toast-text").filter({ hasText: /Removed|Failed to remove/i }),
+  ).toBeVisible();
 });
 
 test("add to group via user detail page", async ({ page }) => {

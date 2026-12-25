@@ -124,7 +124,7 @@ interface PageChromeProps {
   children: React.ReactNode;
   onRefresh?: () => void;
   onUpload?: () => void;
-  uploadButtonRef?: React.RefObject<HTMLButtonElement>;
+  uploadButtonRef?: React.RefObject<HTMLButtonElement | null>;
 }
 
 /**

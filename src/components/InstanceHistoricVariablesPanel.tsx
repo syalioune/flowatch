@@ -24,6 +24,7 @@
  * `{data: []}` not 404 for a no-archive-yet instance.
  */
 
+import type { JSX } from "react";
 import { api, FlowableError, type FlowableHistoricVariable } from "../api";
 import { Icon } from "../components";
 import { EmptyState, getEmptyState } from "../lib/empty-states";

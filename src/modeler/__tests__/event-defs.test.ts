@@ -7,7 +7,7 @@
  * XML is asserted without mounting the (SVG-dependent) dmn-js/bpmn-js modeler.
  */
 
-import BpmnModdle from "bpmn-moddle";
+import { BpmnModdle } from "bpmn-moddle";
 import { describe, expect, it } from "vitest";
 import {
   type AnyEl,
