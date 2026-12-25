@@ -29,7 +29,7 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Minimal stub for the bpmn-js Modeler. We capture event-bus subscriptions
@@ -444,9 +444,13 @@ describe("<BpmnModeler> — Story 30.1 properties panel dispatch", () => {
     const bus = buses[0];
     if (!bus) throw new Error("bus not captured");
     const businessObject = { id: "El_1", get: (_k: string) => undefined };
-    bus.fire("selection.changed", {
-      newSelection: [{ id: "El_1", type, businessObject }],
-      oldSelection: [],
+    // act(): the event-bus callback sets React state outside any React event
+    // handler; React 19 no longer flushes that synchronously in tests.
+    act(() => {
+      bus.fire("selection.changed", {
+        newSelection: [{ id: "El_1", type, businessObject }],
+        oldSelection: [],
+      });
     });
   };
 
@@ -517,9 +521,11 @@ describe("<BpmnModeler> — Story 30.1 properties panel dispatch", () => {
       eventDefinitions: [eventDefinition],
       get: () => undefined,
     };
-    bus.fire("selection.changed", {
-      newSelection: [{ id: "Ev_1", type, businessObject }],
-      oldSelection: [],
+    act(() => {
+      bus.fire("selection.changed", {
+        newSelection: [{ id: "Ev_1", type, businessObject }],
+        oldSelection: [],
+      });
     });
   };
 

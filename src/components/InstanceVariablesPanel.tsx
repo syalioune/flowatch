@@ -25,7 +25,7 @@
  * — see src/api.ts.
  */
 
-import { useRef, useState } from "react";
+import { type JSX, useRef, useState } from "react";
 import { api, type FlowableVariable } from "../api";
 import { Icon } from "../components";
 import { AddVariableModal } from "../lib/add-variable-modal";

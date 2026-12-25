@@ -343,6 +343,10 @@ describe("<DmnModeler> — Story 16.4 New + Deploy + post-deploy toast", () => {
     });
     fireEvent.click(screen.getByTestId("dmn-deploy"));
     await waitFor(() => expect(screen.getByTestId("deploy-dmn-modal")).toBeInTheDocument());
+    // React 19: the modal seeds its name/key fields in a passive effect that
+    // commits one render after the modal mounts — wait for the seeded key so
+    // submit doesn't run against the empty first-render state.
+    await waitFor(() => expect(screen.getByTestId("deploy-dmn-key")).not.toHaveValue(""));
     fireEvent.click(screen.getByTestId("deploy-dmn-submit"));
     // ErrorBox surfaces inside the modal (the retryable-creation shape).
     await waitFor(() =>
