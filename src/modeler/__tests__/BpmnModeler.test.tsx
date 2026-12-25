@@ -297,6 +297,8 @@ describe("<BpmnModeler> — Story 16.2 dirty-state + zoom-to-fit", () => {
     canUndoValue = false;
     fireEvent.click(screen.getByTestId("bpmn-deploy"));
     await waitFor(() => expect(screen.getByTestId("deploy-bpmn-modal")).toBeInTheDocument());
+    // React 19: wait for the modal's effect-seeded key before submitting.
+    await waitFor(() => expect(screen.getByTestId("deploy-bpmn-key")).not.toHaveValue(""));
     fireEvent.click(screen.getByTestId("deploy-bpmn-submit"));
     await waitFor(() => {
       expect(screen.getByTestId("bpmn-deploy").textContent).toMatch(/^Deploy$/);
@@ -377,6 +379,8 @@ describe("<BpmnModeler> — Story 16.3 New + Deploy + post-deploy toast", () => 
     fireEvent.click(screen.getByTestId("bpmn-deploy"));
     // PR #168 follow-up: Deploy click opens the confirmation modal first.
     await waitFor(() => expect(screen.getByTestId("deploy-bpmn-modal")).toBeInTheDocument());
+    // React 19: wait for the modal's effect-seeded key before submitting.
+    await waitFor(() => expect(screen.getByTestId("deploy-bpmn-key")).not.toHaveValue(""));
     fireEvent.click(screen.getByTestId("deploy-bpmn-submit"));
     await waitFor(() => expect(deployBpmnSpy).toHaveBeenCalledTimes(1));
     // Toast event has the Open action with the right testId
@@ -406,6 +410,8 @@ describe("<BpmnModeler> — Story 16.3 New + Deploy + post-deploy toast", () => 
     fireEvent.click(screen.getByTestId("bpmn-deploy"));
     // PR #168 follow-up: confirmation modal — confirm to actually attempt the deploy.
     await waitFor(() => expect(screen.getByTestId("deploy-bpmn-modal")).toBeInTheDocument());
+    // React 19: wait for the modal's effect-seeded key before submitting.
+    await waitFor(() => expect(screen.getByTestId("deploy-bpmn-key")).not.toHaveValue(""));
     fireEvent.click(screen.getByTestId("deploy-bpmn-submit"));
     // Retryable-creation pattern: on failure the modal stays open with an
     // in-modal ErrorBox so the operator can fix-and-resubmit without
