@@ -255,22 +255,6 @@ jobs:
           CI: "true"
         run: npm run e2e
 
-      # TEMPORARY (reverted in the next commits of this PR): print the
-      # CI-rendered visual actuals so the Linux baselines can be refreshed
-      # for the bpmn-js 18 / Chromium bump without artifact access.
-      - name: TEMP re-capture per-screen baselines and dump them
-        if: always()
-        env:
-          CI: "true"
-        run: |
-          npx playwright test e2e/visual/per-screen.spec.ts --update-snapshots=all --retries=0 || true
-          git status --porcelain -- e2e/visual/per-screen.spec.ts-snapshots
-          git -c core.quotePath=false diff --name-only -- e2e/visual/per-screen.spec.ts-snapshots | while read -r f; do
-            echo "@@BEGIN $f"
-            base64 -w 120 "$f"
-            echo "@@END"
-          done
-
       - name: Collect Docker logs (on failure)
         if: failure()
         run: docker compose logs --no-color > /tmp/docker-logs.txt || true
