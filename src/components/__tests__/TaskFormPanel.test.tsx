@@ -8,7 +8,7 @@
  */
 
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import { api, FlowableError, type FlowableTask, type FlowableTaskForm } from "../../api";
 import { NAV_INVALIDATE_COUNTS } from "../../lib/nav-events";
@@ -340,6 +340,9 @@ describe("<TaskFormPanel>", () => {
     try {
       render(<TaskFormPanel taskId="t-1" task={sampleTask} onSubmitted={onSubmitted} />);
       const nameInput = (await screen.findByLabelText(/Name/)) as HTMLInputElement;
+      // React 19: let the panel's value-reset effect (keyed on the loaded form)
+      // commit before typing, otherwise it can wipe the value typed below.
+      await act(async () => {});
       fireEvent.change(nameInput, { target: { value: "Mira" } });
       fireEvent.click(screen.getByTestId("task-form-submit"));
       await waitFor(() => expect(submitSpy).toHaveBeenCalledTimes(1));
@@ -363,6 +366,9 @@ describe("<TaskFormPanel>", () => {
     submitSpy.mockRejectedValue(new Error("Engine validation failed"));
     render(<TaskFormPanel taskId="t-1" task={sampleTask} onSubmitted={onSubmitted} />);
     const nameInput = (await screen.findByLabelText(/Name/)) as HTMLInputElement;
+    // React 19: let the panel's value-reset effect (keyed on the loaded form)
+    // commit before typing, otherwise it can wipe the value typed below.
+    await act(async () => {});
     fireEvent.change(nameInput, { target: { value: "Mira" } });
     fireEvent.click(screen.getByTestId("task-form-submit"));
     await waitFor(() => expect(screen.getByTestId("task-form-error-box")).toBeInTheDocument());
