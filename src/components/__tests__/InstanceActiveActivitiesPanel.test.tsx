@@ -8,6 +8,14 @@
  */
 
 import "@testing-library/jest-dom/vitest";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, FlowableError, type FlowableHistoricActivity, type FlowablePage } from "../../api";
@@ -45,6 +53,26 @@ const page = (data: FlowableHistoricActivity[]): FlowablePage<FlowableHistoricAc
   sort: "startTime",
   order: "asc",
 });
+
+// Minimal router so <Link to="/tasks/$id"> resolves to an href.
+function renderWithRouter(ui: React.ReactNode) {
+  const rootRoute = createRootRoute({ component: () => <Outlet /> });
+  const indexRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/",
+    component: () => <>{ui}</>,
+  });
+  const taskRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/tasks/$id",
+    component: () => <div>task</div>,
+  });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([indexRoute, taskRoute]),
+    history: createMemoryHistory({ initialEntries: ["/"] }),
+  });
+  return render(<RouterProvider router={router} />);
+}
 
 describe("fetchActiveActivitiesOrNull status-aware probe", () => {
   const real = api.listHistoricActivities;
@@ -163,5 +191,14 @@ describe("<InstanceActiveActivitiesPanel>", () => {
     await waitFor(() =>
       expect(screen.getByTestId("instance-active-activities-panel")).toBeInTheDocument(),
     );
+  });
+  it("links an active userTask to its task detail page", async () => {
+    spy.mockResolvedValue(page([{ ...ACT_USER_TASK, taskId: "task-42" }, ACT_PARALLEL]));
+    renderWithRouter(<InstanceActiveActivitiesPanel instanceId="pi-1" />);
+    const link = await screen.findByTestId("active-activity-task-link-task-42");
+    expect(link).toHaveAttribute("href", "/tasks/task-42");
+    expect(link).toHaveTextContent("Approve loan");
+    // Non-task activities stay plain text.
+    expect(screen.queryByRole("link", { name: "Parallel join" })).toBeNull();
   });
 });

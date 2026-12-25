@@ -235,6 +235,22 @@ async function setupMocks(page: Page): Promise<void> {
       body: jsonPage(FIXTURES.instances),
     }),
   );
+  // The Instances / Tasks lists query the engine with POST /query/* (advanced
+  // server-side filters), not the legacy GET /runtime/* endpoints.
+  await page.route("**/flowable-rest/service/query/process-instances**", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: jsonPage(FIXTURES.instances),
+    }),
+  );
+  await page.route("**/flowable-rest/service/query/tasks**", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: jsonPage(FIXTURES.tasks),
+    }),
+  );
   await page.route("**/flowable-rest/service/runtime/tasks**", (route) =>
     route.fulfill({
       status: 200,

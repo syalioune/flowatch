@@ -122,7 +122,7 @@ Full surface — request shapes, response shapes, special cases — is in [api-c
 - **`listTenants` is synthesized.** flowable-rest 7.2 doesn't expose `/identity/tenants`. The wrapper calls `/repository/deployments?size=1000` and reduces distinct truthy `tenantId` values.
 - **Multipart uploads** (`deployBpmn`, `deployDmn`, `deployBar`) bypass `request()` for the body but still log to `API_LOG` manually so the Inspector stays consistent.
 - **`raw: true` / `asResponse: true` options** on `request()`: `raw:true` reads body as text (XML downloads, stacktraces); `asResponse:true` returns the raw `Response` object for binary callers (e.g. `getDeploymentResource` → `.blob()`).
-- **AuthStrategy seam.** `request()` awaits `authStrategy.authorizationHeader()` — never hard-codes Basic. Concrete strategies: `BasicAuthStrategy`, `BearerAuthStrategy`, `OidcAuthStrategy`. Installed at module load by `installStrategyForActiveConnection()` in [src/lib/install-auth-strategy.ts](../src/lib/install-auth-strategy.ts).
+- **AuthStrategy seam.** `request()` awaits `authStrategy.authorizationHeader()` — never hard-codes Basic. Concrete strategies: `BasicAuthStrategy`, `BearerAuthStrategy`, `OidcAuthStrategy`. Installed at module load by `installStrategyForActiveConnection()` in [src/lib/install-auth-strategy.ts](../src/lib/install-auth-strategy.ts). Independently of the strategy, an optional per-connection API key is sent in a custom header (`VITE_APIKEY_HEADER`, default `X-APIKey`). See [docs/claude/api-layer.md](claude/api-layer.md#optional-api-key-header-orthogonal-to-authstrategy).
 
 ### `useApi` pattern
 

@@ -20,6 +20,7 @@
  * surfaced as a passive footer note when the cap is hit.
  */
 
+import { Link } from "@tanstack/react-router";
 import { api, FlowableError, type FlowableHistoricActivity } from "../api";
 import { fmtMs, Icon } from "../components";
 import { EmptyState, getEmptyState } from "../lib/empty-states";
@@ -158,7 +159,19 @@ export function InstanceHistoricActivitiesPanel({ instanceId }: Props) {
                       }}
                     />
                     <div style={{ fontSize: 13, fontWeight: 500 }}>
-                      {a.activityName || a.activityId}
+                      {a.taskId && !a.endTime ? (
+                        // Open userTask: the runtime task still exists, so
+                        // its detail page resolves. Completed tasks don't.
+                        <Link
+                          to="/tasks/$id"
+                          params={{ id: a.taskId }}
+                          data-testid={`historic-activity-task-link-${a.taskId}`}
+                        >
+                          {a.activityName || a.activityId}
+                        </Link>
+                      ) : (
+                        a.activityName || a.activityId
+                      )}
                     </div>
                     <div className="mono" style={{ fontSize: 11, color: "var(--fg-mute)" }}>
                       {a.activityType} · {a.activityId}

@@ -1,128 +1,199 @@
 // SPDX-License-Identifier: Apache-2.0
 
 /**
- * Unit suite for the `/tasks` route loader (Story 11.1 AC-1).
- *
- * Mirrors the 9.1 / 9.4 / 10.1 precedent: the loader is the smallest piece
- * of route-bound logic worth pinning; the four-state UI is exercised by
- * the E2E suite (e2e/tasks-list.spec.ts). Here we lock the four-branch
- * request shape (me-with-username / me-without-username / unassigned /
- * all) so a future refactor can't silently change it.
+ * Unit suite for the `/tasks` route loader (Story 11.1 AC-1 / AC-6 +
+ * advanced server-side filtering). The engine is mocked at the HTTP layer
+ * (Pattern P-009); assertions target the outgoing request bodies.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as apiModule from "../api";
+import { api } from "../api";
+import { resetEngineCapabilitiesCache } from "../lib/filters/engine-capabilities";
+import {
+  clearFilterSessions,
+  clearListViews,
+  updateFilterSession,
+} from "../lib/filters/filter-store";
+import { FilterValidationError } from "../lib/filters/list-search";
+import { emptyTaskFilters, type TaskFilters } from "../lib/filters/query-builders";
 import { loadTasks } from "../routes/tasks/index";
 
+const BASE = "http://engine.test/flowable-rest/service";
+let engineVersion = "7.2.0";
+let fetchMock: ReturnType<typeof vi.fn>;
+
+const json = (body: unknown) =>
+  new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { "content-type": "application/json" },
+  });
+
+const queryCalls = () =>
+  fetchMock.mock.calls
+    .filter(([url]) => String(url).includes("/query/"))
+    .map(([url, init]) => ({
+      url: String(url),
+      method: (init as RequestInit).method,
+      body: JSON.parse(String((init as RequestInit).body)),
+    }));
+
+const applyFilters = (patch: Partial<TaskFilters>) =>
+  updateFilterSession("tasks", emptyTaskFilters, (s) => ({
+    ...s,
+    applied: { ...emptyTaskFilters(), ...patch },
+  }));
+
+const DEFAULT_BODY = { start: 0, size: 50, sort: "createTime", order: "desc" };
+
+beforeEach(() => {
+  engineVersion = "7.2.0";
+  api.setConfig({ baseUrl: BASE, username: "rest-admin", password: "p", tenantId: "" });
+  resetEngineCapabilitiesCache();
+  clearFilterSessions();
+  clearListViews();
+  fetchMock = vi.fn(async (url: string) => {
+    if (url.endsWith("/management/engine")) return json({ version: engineVersion });
+    if (url.includes("/query/")) return json({ data: [], total: 0, start: 0, size: 50 });
+    return new Response("not mocked", { status: 500 });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+});
+
+afterEach(async () => {
+  // Drain the loader's deferred AC-6 toast so it cannot leak into the next test.
+  await new Promise((r) => setTimeout(r, 0));
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  api.setConfig({ username: "rest-admin", tenantId: "" });
+});
+
 describe("/tasks route loader", () => {
-  const realConfig = apiModule.api.config;
-  const realList = apiModule.api.listTasks;
-  let lastParams: unknown = null;
-
-  beforeEach(() => {
-    lastParams = null;
-    (apiModule.api as unknown as { listTasks: (p: unknown) => Promise<unknown> }).listTasks = vi.fn(
-      (p: unknown) => {
-        lastParams = p;
-        return Promise.resolve({ data: [], total: 0, start: 0, size: 50 });
-      },
-    );
-  });
-
-  afterEach(() => {
-    (apiModule.api as unknown as { listTasks: typeof realList }).listTasks = realList;
-    (apiModule.api as unknown as { config: typeof realConfig }).config = realConfig;
-  });
-
-  it("AC-1 me-with-username: passes assignee=<username>, size=50", async () => {
-    (apiModule.api as unknown as { config: () => apiModule.FlowableConfig }).config = () => ({
-      baseUrl: "http://x/y",
-      username: "rest-admin",
-      password: "p",
-      tenantId: "",
-    });
+  it("AC-1 me-with-username: assignee=<username>", async () => {
     await loadTasks("me");
-    expect(lastParams).toEqual({ size: 50, assignee: "rest-admin" });
+    expect(queryCalls()).toEqual([
+      {
+        url: `${BASE}/query/tasks`,
+        method: "POST",
+        body: { ...DEFAULT_BODY, assignee: "rest-admin" },
+      },
+    ]);
   });
 
   it("AC-1 me-without-username: degrades to all (no assignee, no unassigned)", async () => {
-    (apiModule.api as unknown as { config: () => apiModule.FlowableConfig }).config = () => ({
-      baseUrl: "http://x/y",
-      username: "",
-      password: "p",
-      tenantId: "",
-    });
+    api.setConfig({ username: "" });
     await loadTasks("me");
-    expect(lastParams).toEqual({ size: 50 });
-    expect(Object.keys(lastParams as object)).not.toContain("assignee");
-    expect(Object.keys(lastParams as object)).not.toContain("unassigned");
+    const body = queryCalls()[0]?.body;
+    expect(body).toEqual(DEFAULT_BODY);
+    expect(body).not.toHaveProperty("assignee");
+    expect(body).not.toHaveProperty("unassigned");
   });
 
   it("AC-6 me-without-username: dispatches the warning toast at loader time", async () => {
-    (apiModule.api as unknown as { config: () => apiModule.FlowableConfig }).config = () => ({
-      baseUrl: "http://x/y",
-      username: "",
-      password: "p",
-      tenantId: "",
-    });
-    const captured: Array<{ kind?: string; text: string }> = [];
-    const handler = (e: Event) => {
-      const detail = (e as CustomEvent<{ kind?: string; text: string }>).detail;
-      captured.push(detail);
-    };
-    window.addEventListener("app:toast", handler as EventListener);
+    vi.useFakeTimers();
+    const events: CustomEvent[] = [];
+    const h = (e: Event) => events.push(e as CustomEvent);
+    window.addEventListener("app:toast", h);
     try {
-      await loadTasks("me");
-      // Toast is dispatched via setTimeout(0) so Toaster's listener catches
-      // it after mount; flush the timer before asserting.
-      await new Promise((r) => setTimeout(r, 5));
-      expect(captured.some((t) => t.kind === "warn" && /No username configured/.test(t.text))).toBe(
-        true,
-      );
+      api.setConfig({ username: "  " });
+      const p = loadTasks("me");
+      vi.runAllTimers();
+      vi.useRealTimers();
+      await p;
+      expect(events.some((e) => /No username configured/.test(e.detail?.text ?? ""))).toBe(true);
     } finally {
-      window.removeEventListener("app:toast", handler as EventListener);
+      vi.useRealTimers();
+      window.removeEventListener("app:toast", h);
     }
   });
 
   it("AC-6 me-with-username: does NOT dispatch the warning toast", async () => {
-    (apiModule.api as unknown as { config: () => apiModule.FlowableConfig }).config = () => ({
-      baseUrl: "http://x/y",
-      username: "rest-admin",
-      password: "p",
-      tenantId: "",
-    });
-    const captured: Array<{ kind?: string; text: string }> = [];
-    const handler = (e: Event) => {
-      captured.push((e as CustomEvent<{ kind?: string; text: string }>).detail);
-    };
-    window.addEventListener("app:toast", handler as EventListener);
-    try {
-      await loadTasks("me");
-      expect(captured.some((t) => /No username configured/.test(t.text))).toBe(false);
-    } finally {
-      window.removeEventListener("app:toast", handler as EventListener);
-    }
+    const events: Event[] = [];
+    const h = (e: Event) => events.push(e);
+    window.addEventListener("app:toast", h);
+    await loadTasks("me");
+    await new Promise((r) => setTimeout(r, 0));
+    window.removeEventListener("app:toast", h);
+    expect(events).toHaveLength(0);
   });
 
-  it("AC-1 unassigned: passes unassigned=true, size=50", async () => {
-    (apiModule.api as unknown as { config: () => apiModule.FlowableConfig }).config = () => ({
-      baseUrl: "http://x/y",
-      username: "rest-admin",
-      password: "p",
-      tenantId: "",
-    });
+  it("AC-1 unassigned: unassigned=true", async () => {
     await loadTasks("unassigned");
-    expect(lastParams).toEqual({ size: 50, unassigned: true });
+    expect(queryCalls()[0]?.body).toEqual({ ...DEFAULT_BODY, unassigned: true });
   });
 
-  it("AC-1 all: passes size=50 only (no filter params)", async () => {
-    (apiModule.api as unknown as { config: () => apiModule.FlowableConfig }).config = () => ({
-      baseUrl: "http://x/y",
-      username: "rest-admin",
-      password: "p",
-      tenantId: "",
-    });
+  it("AC-1 all: paging + sort only", async () => {
     await loadTasks("all");
-    expect(lastParams).toEqual({ size: 50 });
+    expect(queryCalls()[0]?.body).toEqual(DEFAULT_BODY);
+  });
+
+  it("tasks by process instance id + process variable + task variable", async () => {
+    applyFilters({
+      processInstanceId: "pi-42",
+      variables: [
+        {
+          id: "a",
+          scope: "process",
+          name: "customerCode",
+          operator: "equals",
+          type: "string",
+          value: "GRUBER",
+        },
+        {
+          id: "b",
+          scope: "task",
+          name: "approved",
+          operator: "equals",
+          type: "boolean",
+          value: "true",
+        },
+      ],
+    });
+    await loadTasks("all", { page: 2, size: 25, sort: "priority", order: "asc" });
+    expect(queryCalls()[0]?.body).toEqual({
+      start: 25,
+      size: 25,
+      sort: "priority",
+      order: "asc",
+      processInstanceId: "pi-42",
+      processInstanceVariables: [
+        { name: "customerCode", operation: "equals", value: "GRUBER", type: "string" },
+      ],
+      taskVariables: [{ name: "approved", operation: "equals", value: true, type: "boolean" }],
+    });
+  });
+
+  it("status Completed → POST /query/historic-task-instances (taskAssignee for Mine)", async () => {
+    applyFilters({ status: "completed", businessKey: "BK" });
+    const data = await loadTasks("me");
+    const q = queryCalls()[0];
+    expect(q?.url).toBe(`${BASE}/query/historic-task-instances`);
+    expect(q?.body).toEqual({
+      start: 0,
+      size: 50,
+      sort: "startTime",
+      order: "desc",
+      finished: true,
+      processBusinessKey: "BK",
+      taskAssignee: "rest-admin",
+    });
+    expect(data.target).toBe("historic-task");
+  });
+
+  it("Unassigned + history is rejected (engine has no such filter) — nothing sent", async () => {
+    applyFilters({ status: "all" });
+    await expect(loadTasks("unassigned")).rejects.toBeInstanceOf(FilterValidationError);
+    expect(queryCalls()).toEqual([]);
+  });
+
+  it("Task ID on a 6.7 engine is rejected for open tasks, accepted on 7.2", async () => {
+    engineVersion = "6.7.3-SNAPSHOT";
+    applyFilters({ taskId: "t-1" });
+    await expect(loadTasks("all")).rejects.toThrow(/7\.0\.1/);
+    expect(queryCalls()).toEqual([]);
+
+    engineVersion = "7.2.0";
+    resetEngineCapabilitiesCache();
+    await loadTasks("all");
+    expect(queryCalls()[0]?.body.taskId).toBe("t-1");
   });
 });

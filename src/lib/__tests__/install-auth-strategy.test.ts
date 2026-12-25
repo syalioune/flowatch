@@ -74,6 +74,36 @@ describe("installStrategyForActiveConnection", () => {
     expect(await s.authorizationHeader()).toBe("Bearer tok-123");
   });
 
+  it("installs a live API-key provider for any kind (header sent alongside Authorization)", async () => {
+    seed({ kind: "bearer", config: { token: "tok" } });
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) as string);
+    raw.connections[0].apiKey = "key-1";
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(raw));
+    installStrategyForActiveConnection();
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(
+        async () =>
+          new Response("{}", { status: 200, headers: { "content-type": "application/json" } }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      await api.runRaw("GET", "/probe");
+      // Live read: a key edit applies without re-installing.
+      raw.connections[0].apiKey = "key-2";
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(raw));
+      await api.runRaw("GET", "/probe");
+    } finally {
+      vi.unstubAllGlobals();
+      api.setApiKeyProvider(() => "");
+    }
+    const h1 = (fetchMock.mock.calls[0]?.[1] as RequestInit).headers as Record<string, string>;
+    const h2 = (fetchMock.mock.calls[1]?.[1] as RequestInit).headers as Record<string, string>;
+    expect(h1.Authorization).toBe("Bearer tok");
+    expect(h1["X-APIKey"]).toBe("key-1");
+    expect(h2["X-APIKey"]).toBe("key-2");
+  });
+
   it("Bearer onUnauthorized dispatches OPEN_SETTINGS_AUTH (Story 28.3)", async () => {
     seed({ kind: "bearer", config: { token: "tok-123" } });
     installStrategyForActiveConnection();

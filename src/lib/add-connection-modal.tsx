@@ -23,6 +23,7 @@ import React from "react";
 import { Icon } from "../components";
 import { AuthStrategyFields } from "../components/AuthStrategyFields";
 import { SubAppPrefixFields } from "../components/SubAppPrefixFields";
+import { API_KEY_HEADER } from "./api-key-header";
 import {
   type AuthStrategyKind,
   formatErrors,
@@ -51,6 +52,8 @@ export const AddConnectionModal: React.FC<AddConnectionModalProps> = ({
   const [username, setUsername] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [tenantId, setTenantId] = React.useState("");
+  // Optional API-key header — independent of the auth kind (not cleared by switchKind).
+  const [apiKey, setApiKey] = React.useState("");
   // Story 23.2: segmented-control archetype N=2 (after <AddAttachmentModal>
   // Story 21.2). Per CLAUDE.md "Segmented-control mode-toggle inside a modal"
   // the shape is inline-keep-not-extract until N=3 (projected: Story 27
@@ -77,6 +80,7 @@ export const AddConnectionModal: React.FC<AddConnectionModalProps> = ({
     setUsername("");
     setPassword("");
     setTenantId("");
+    setApiKey("");
     setKind("basic");
     setBearerToken("");
     setOidcIssuer("");
@@ -183,6 +187,7 @@ export const AddConnectionModal: React.FC<AddConnectionModalProps> = ({
         tenantId,
         authStrategyConfig: parsed.value,
       };
+      if (apiKey.trim() !== "") payload.apiKey = apiKey.trim();
       // Story 23.2 follow-up: username/password are Basic-exclusive —
       // omitted entirely for Bearer / OIDC so the persisted model doesn't
       // carry empty credentials.
@@ -314,6 +319,25 @@ export const AddConnectionModal: React.FC<AddConnectionModalProps> = ({
                 onOidcScopesChange={setOidcScopes}
                 disabled={busy}
               />
+              <div>
+                <label
+                  htmlFor="add-connection-api-key"
+                  style={{ display: "block", marginBottom: 4, fontSize: 12 }}
+                >
+                  API key <span className="mute">(optional — sent as {API_KEY_HEADER} header)</span>
+                </label>
+                <input
+                  id="add-connection-api-key"
+                  data-testid="add-connection-api-key"
+                  type="password"
+                  autoComplete="off"
+                  value={apiKey}
+                  onChange={(e) => setApiKey(e.target.value)}
+                  disabled={busy}
+                  maxLength={4096}
+                  style={{ width: "100%", fontFamily: "var(--font-mono)", fontSize: 12 }}
+                />
+              </div>
               <div>
                 <label
                   htmlFor="add-connection-tenant-id"

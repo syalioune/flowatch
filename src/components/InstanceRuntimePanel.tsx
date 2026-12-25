@@ -26,6 +26,7 @@ import { fmtTime, Icon } from "../components";
 import { CancelInstanceModal } from "../lib/cancel-instance-modal";
 import { EmptyState, getEmptyState } from "../lib/empty-states";
 import { ErrorBox } from "../lib/error-box";
+import { MigrateInstanceModal } from "../lib/migrate-instance-modal";
 import { TableSkeleton } from "../lib/table-skeleton";
 import { useApi } from "../lib/useApi";
 import {
@@ -73,9 +74,14 @@ export const fetchRuntimeOrNull = async (id: string): Promise<FlowableProcessIns
 
 interface Props {
   instanceId: string;
+  /**
+   * Fired after a successful migration. The detail route uses it to remount
+   * every panel (the definition, diagram and activities all changed).
+   */
+  onMigrated?: () => void;
 }
 
-export function InstanceRuntimePanel({ instanceId }: Props) {
+export function InstanceRuntimePanel({ instanceId, onMigrated }: Props) {
   const navigate = useNavigate();
   const runtime = useApi<FlowableProcessInstance | null>(
     () => fetchRuntimeOrNull(instanceId),
@@ -94,6 +100,13 @@ export function InstanceRuntimePanel({ instanceId }: Props) {
   );
   const [cancelOpen, setCancelOpen] = React.useState(false);
   const cancelTriggerRef = React.useRef<HTMLButtonElement>(null);
+  const [migrateOpen, setMigrateOpen] = React.useState(false);
+  const migrateTriggerRef = React.useRef<HTMLButtonElement>(null);
+  const handleMigrated = () => {
+    setMigrateOpen(false);
+    if (onMigrated) onMigrated();
+    else runtime.reload();
+  };
   const handleCancelSettled = () => {
     setCancelOpen(false);
     navigate({ to: "/instances" });
@@ -122,6 +135,19 @@ export function InstanceRuntimePanel({ instanceId }: Props) {
         >
           GET /runtime/process-instances/{instanceId}
         </span>
+        {p && !p.ended && (
+          <button
+            ref={migrateTriggerRef}
+            type="button"
+            className="btn"
+            data-size="sm"
+            data-testid="migrate-instance"
+            onClick={() => setMigrateOpen(true)}
+            style={{ marginLeft: 8 }}
+          >
+            Migrate…
+          </button>
+        )}
         {p && !p.ended && (
           <button
             ref={cancelTriggerRef}
@@ -227,6 +253,12 @@ export function InstanceRuntimePanel({ instanceId }: Props) {
             onClose={() => setCancelOpen(false)}
             onSettled={handleCancelSettled}
             triggerRef={cancelTriggerRef}
+          />
+          <MigrateInstanceModal
+            instance={migrateOpen ? p : null}
+            onClose={() => setMigrateOpen(false)}
+            onMigrated={handleMigrated}
+            triggerRef={migrateTriggerRef}
           />
         </>
       )}

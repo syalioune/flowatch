@@ -64,8 +64,15 @@ const SEED_ENTRIES: SeedEntry[] = [
 
 test.skip(process.platform !== "linux", "visual snapshots are linux-baseline-only");
 
+// The Inspector renders each entry's age relative to "now" (44d, 222d, …). The
+// seeds are dated 2026-05-15, so without a fixed clock the snapshot goes stale
+// one day at a time (the baseline was recorded 44 days later and started
+// failing once the age grew a digit). Pin "now" so the age is always 44d.
+const FIXED_NOW = new Date("2026-06-28T13:00:00.000Z");
+
 test("API Inspector — editorial / light / regular default", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
+  await page.clock.setFixedTime(FIXED_NOW);
   await page.goto("/");
 
   // 1. Pin theming attributes deterministically (don't rely on localStorage).

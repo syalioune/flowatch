@@ -33,7 +33,7 @@ concurrency:
 jobs:
   mutate:
     name: Stryker (src/api.ts)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # pinned: Playwright has no ubuntu26.04 support (ubuntu-latest); unpin once it does
     permissions:
       contents: read
     steps:

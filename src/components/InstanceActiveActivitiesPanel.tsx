@@ -26,6 +26,7 @@
  * completed instance.
  */
 
+import { Link } from "@tanstack/react-router";
 import { api, FlowableError, type FlowableHistoricActivity } from "../api";
 import { fmtTime, Icon } from "../components";
 import { EmptyState, getEmptyState } from "../lib/empty-states";
@@ -119,7 +120,21 @@ export function InstanceActiveActivitiesPanel({ instanceId }: Props) {
                 const a = raw as ActiveActivityWide;
                 return (
                   <tr key={a.id} data-active-activity-id={a.id}>
-                    <td>{a.activityName || a.activityId}</td>
+                    <td>
+                      {a.taskId ? (
+                        // Active userTask: jump to the task detail (claim /
+                        // complete / form).
+                        <Link
+                          to="/tasks/$id"
+                          params={{ id: a.taskId }}
+                          data-testid={`active-activity-task-link-${a.taskId}`}
+                        >
+                          {a.activityName || a.activityId}
+                        </Link>
+                      ) : (
+                        a.activityName || a.activityId
+                      )}
+                    </td>
                     <td className="mono">
                       <span className="badge" data-tone="mute">
                         <span className="sr-only">Activity type: </span>

@@ -47,7 +47,7 @@ concurrency:
 jobs:
   check:
     name: check
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # pinned: Playwright has no ubuntu26.04 support (ubuntu-latest); unpin once it does
     steps:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -147,7 +147,7 @@ jobs:
 
   unit:
     name: unit
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # pinned: Playwright has no ubuntu26.04 support (ubuntu-latest); unpin once it does
     steps:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -211,7 +211,7 @@ jobs:
 
   e2e:
     name: e2e
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # pinned: Playwright has no ubuntu26.04 support (ubuntu-latest); unpin once it does
     timeout-minutes: 15
     steps:
       - name: Checkout
@@ -314,7 +314,7 @@ jobs:
 
   build:
     name: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # pinned: Playwright has no ubuntu26.04 support (ubuntu-latest); unpin once it does
     timeout-minutes: 5
     steps:
       - name: Checkout
@@ -416,7 +416,7 @@ jobs:
     if: |
       (startsWith(github.ref, 'refs/tags/') || !contains(github.event.head_commit.message, '[skip release]'))
       && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # pinned: Playwright has no ubuntu26.04 support (ubuntu-latest); unpin once it does
     timeout-minutes: 20
     # Override the workflow-level cancel-in-progress so a fast-followed push
     # doesn't kill the previous push mid-flight (which can leave one registry
