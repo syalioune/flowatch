@@ -54,7 +54,7 @@ Flowatch is a **single-package React + Vite SPA**. There is no backend of its ow
 ## 1) Environment & tooling
 
 **Required versions:**
-- [Node.js](https://nodejs.org/en/download/) 18 LTS or higher (Vite 5 requirement)
+- [Node.js](https://nodejs.org/en/download/) 22 LTS (pinned in `.nvmrc`; required by the Vite 6 / Vitest 4 toolchain)
 - npm (committed `package-lock.json`)
 - [Docker](https://docs.docker.com/get-started/get-docker/) + Docker Compose v2
 - [Git](https://git-scm.com/downloads) with **GPG/SSH signing configured** (signed commits are enforced on `main`)
