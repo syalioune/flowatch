@@ -29,11 +29,11 @@ Direct dependencies (development):
 - @commitlint/config-conventional  21.0.1  MIT  https://github.com/conventional-changelog/commitlint
 - @playwright/test  1.66.1  Apache-2.0  https://github.com/microsoft/playwright
 - @semantic-release/changelog  6.0.3  MIT  https://github.com/semantic-release/changelog
-- @semantic-release/commit-analyzer  12.0.0  MIT  https://github.com/semantic-release/commit-analyzer
+- @semantic-release/commit-analyzer  13.0.1  MIT  https://github.com/semantic-release/commit-analyzer
 - @semantic-release/git  10.0.1  MIT  https://github.com/semantic-release/git
 - @semantic-release/github  12.0.8  MIT  https://github.com/semantic-release/github
 - @semantic-release/npm  12.0.2  MIT  https://github.com/semantic-release/npm
-- @semantic-release/release-notes-generator  12.1.0  MIT  https://github.com/semantic-release/release-notes-generator
+- @semantic-release/release-notes-generator  14.1.1  MIT  https://github.com/semantic-release/release-notes-generator
 - @stryker-mutator/core  9.6.1  Apache-2.0  https://github.com/stryker-mutator/stryker-js
 - @stryker-mutator/vitest-runner  9.6.1  Apache-2.0  https://github.com/stryker-mutator/stryker-js
 - @tanstack/router-devtools  1.166.13  MIT  https://github.com/TanStack/router
@@ -48,7 +48,7 @@ Direct dependencies (development):
 - @vitest/browser  4.1.12  MIT  https://github.com/vitest-dev/vitest
 - @vitest/browser-playwright  4.1.12  MIT  https://github.com/vitest-dev/vitest
 - @vitest/coverage-v8  4.1.12  MIT  https://github.com/vitest-dev/vitest
-- conventional-changelog-conventionalcommits  7.0.2  ISC  https://github.com/conventional-changelog/conventional-changelog
+- conventional-changelog-conventionalcommits  8.0.0  ISC  https://github.com/conventional-changelog/conventional-changelog
 - husky  9.1.7  MIT  https://github.com/typicode/husky
 - jsdom  25.0.1  MIT  https://github.com/jsdom/jsdom
 - jszip  3.10.1  (MIT OR GPL-3.0-or-later)  https://github.com/Stuk/jszip
