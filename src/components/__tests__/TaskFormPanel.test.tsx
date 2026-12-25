@@ -9,7 +9,7 @@
 
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import { api, FlowableError, type FlowableTask, type FlowableTaskForm } from "../../api";
 import { NAV_INVALIDATE_COUNTS } from "../../lib/nav-events";
 import {
@@ -235,7 +235,7 @@ describe("<TaskFormPanel>", () => {
   const realSubmit = api.submitTaskForm;
   let getSpy: ReturnType<typeof vi.fn>;
   let submitSpy: ReturnType<typeof vi.fn>;
-  let onSubmitted: ReturnType<typeof vi.fn>;
+  let onSubmitted: Mock<() => void>;
 
   beforeEach(() => {
     getSpy = vi.fn();

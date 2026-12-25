@@ -17,7 +17,7 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import { api, type FlowableTask, type FlowableTaskForm, type FlowableVariable } from "../../api";
 import { NAV_INVALIDATE_COUNTS } from "../../lib/nav-events";
 import { TaskDetail } from "../TaskDetail";
@@ -94,7 +94,7 @@ describe("<TaskDetail> — Story 11.4 surface", () => {
   let getVarsSpy: ReturnType<typeof vi.fn>;
   let taskActionSpy: ReturnType<typeof vi.fn>;
   let toastCollector: ReturnType<typeof collectToasts>;
-  let reload: ReturnType<typeof vi.fn>;
+  let reload: Mock<() => void>;
 
   beforeEach(() => {
     getFormSpy = vi.fn().mockResolvedValue(null);

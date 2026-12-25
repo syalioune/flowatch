@@ -220,7 +220,7 @@ Flowatch has three test tiers, each with its own npm-script alias:
 | `npm test` | Unit | Vitest + jsdom (`src/**/*.test.ts`) | pre-push hook, manual, CI `unit` |
 | `npm run test:watch` | Unit (watch) | Vitest | local dev only |
 | `npm run test:browser` | Component | Vitest browser-mode + Playwright Chromium (`src/**/*.spec.tsx`) | manual, CI `unit` |
-| `npm run test:all` | Unit + Component | Vitest workspace | manual, CI `unit` |
+| `npm run test:all` | Unit + Component | Vitest projects | manual, CI `unit` |
 | `npm run test:coverage` | Unit + coverage | Vitest + v8 (70% gate on `src/api.ts`) | manual, CI `check` |
 | `npm run e2e` | E2E + Visual | Playwright + Docker Compose Flowable | CI `e2e` only (cold start ~3 min) |
 | `npm run e2e:ui` | E2E (debug) | Playwright UI mode | local dev only |

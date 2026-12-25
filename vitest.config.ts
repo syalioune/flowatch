@@ -4,11 +4,23 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [react()],
   test: {
-    environment: "jsdom",
-    globals: false,
-    setupFiles: ["./vitest.setup.ts"],
-    include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
-    exclude: ["node_modules", "dist", "build", "e2e/**", ".husky/**"],
+    // Vitest 4 dropped `vitest.workspace.ts` — projects are declared inline.
+    // `unit` inherits this file's plugins (`extends: true`); `browser` keeps
+    // its own config file (Playwright provider, *.spec.tsx).
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "unit",
+          environment: "jsdom",
+          globals: false,
+          setupFiles: ["./vitest.setup.ts"],
+          include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+          exclude: ["node_modules", "dist", "build", "e2e/**", ".husky/**"],
+        },
+      },
+      "./vitest.browser.config.ts",
+    ],
     coverage: {
       provider: "v8",
       reporter: ["text", "html", "lcov"],
@@ -57,7 +69,7 @@ export default defineConfig({
       // Aggregate-only thresholds would let strong files (api.ts at 96%) mask
       // weak files (screens.tsx at 1.68%); we want per-file signal.
       //
-      // Vitest 3.x semantics: glob-keyed thresholds are additive to global
+      // Vitest 3.x/4.x semantics: glob-keyed thresholds are additive to global
       // ones (a file must satisfy BOTH). To set a true per-file floor we
       // skip the global lines/branches keys and express every floor as a
       // glob entry. See `node_modules/vitest/dist/chunks/coverage.*.js`

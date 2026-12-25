@@ -1040,7 +1040,9 @@ describe("uploadDeployment() — sync-throw pre-network (Story 9.2 AC-7)", () =>
    */
   it("Blob constructor throw still lands an API_LOG entry with status=0", async () => {
     const RealBlob = globalThis.Blob;
-    const blobSpy = vi.spyOn(globalThis, "Blob").mockImplementation(() => {
+    // Vitest 4: a spy invoked with `new` needs a constructable implementation.
+    // biome-ignore lint/complexity/useArrowFunction: must be constructable
+    const blobSpy = vi.spyOn(globalThis, "Blob").mockImplementation(function () {
       throw new Error("Blob constructor failed");
     });
     try {
