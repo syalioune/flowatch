@@ -16,7 +16,7 @@ declare module "dmn-moddle" {
   interface SerializeResult {
     xml: string;
   }
-  export default class DmnModdle {
+  export class DmnModdle {
     constructor(packages?: Record<string, Any>, options?: Any);
     fromXML(xml: string, typeName?: string, options?: Any): Promise<ParseResult>;
     toXML(element: Any, options?: Any): Promise<SerializeResult>;

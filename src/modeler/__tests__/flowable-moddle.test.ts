@@ -17,7 +17,7 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import BpmnModdle from "bpmn-moddle";
+import { BpmnModdle } from "bpmn-moddle";
 import { describe, expect, it } from "vitest";
 import flowableModdle from "../flowable-moddle.json";
 

@@ -9,10 +9,10 @@ identifier, and homepage URL.
 Direct dependencies (production):
 ----------------------------------------------------------------
 
-- @bpmn-io/form-js-viewer  1.21.3  Custom: LICENSE  https://github.com/bpmn-io/form-js
+- @bpmn-io/form-js-viewer  1.23.0  Custom: LICENSE  https://github.com/bpmn-io/form-js
 - @tanstack/react-router  1.169.2  MIT  https://github.com/TanStack/router
-- bpmn-js  17.11.1  Custom: LICENSE  https://github.com/bpmn-io/bpmn-js
-- dmn-js  16.8.2  Custom: LICENSE  https://github.com/bpmn-io/dmn-js
+- bpmn-js  18.33.1  Custom: LICENSE  https://github.com/bpmn-io/bpmn-js
+- dmn-js  17.13.0  Custom: LICENSE  https://github.com/bpmn-io/dmn-js
 - oidc-client-ts  3.5.0  Apache-2.0  https://github.com/authts/oidc-client-ts
 - react  18.3.1  MIT  https://github.com/facebook/react
 - react-dom  18.3.1  MIT  https://github.com/facebook/react
