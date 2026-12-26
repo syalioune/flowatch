@@ -1271,3 +1271,163 @@ As a maintainer, I want the bundled stack to rely on Flowable's native CORS inst
 ---
 
 ## v2+ Placeholder Epics (no stories — gated)","type:user-story,state:backlog,area:nav,release:1.0.0",1.0.0
+RUN-MIR-018: Optional per-connection API-key header,"
+As Mira (an operator whose engine sits behind an API gateway), I want an optional API key on each saved connection, so that Flowatch can reach `flowable-rest` through Gravitee/Kong without a proxy.
+
+**Acceptance Criteria:**
+
+**Given** the Add or Edit connection modal
+**When** I enter an API key
+**Then** it is stored per `SavedConnection` and sent in the header named by `VITE_APIKEY_HEADER` (default `X-APIKey`) next to the strategy's `Authorization` header, on every `request()` and multipart call
+
+**Given** the header name is empty, malformed, or `Authorization`
+**Then** it falls back to `X-APIKey` — the key can never shadow `Authorization`
+
+**Given** the API Inspector shows the request
+**Then** the key value is redacted to `***`, and a connection test ping sends only the tested connection's key (per-call, never via a shared provider)","type:user-story,state:backlog,area:run,release:1.1.0",1.1.0
+RUN-MIR-019: Advanced server-side filters for Instances and Tasks,"
+As Mira (an operator with thousands of instances), I want filters, sorting and paging executed by the engine, so that I can find the right instance or task without loading everything.
+
+**Acceptance Criteria:**
+
+**Given** `/instances` or `/tasks`
+**When** I apply typed filters (including AND-combined variable conditions)
+**Then** the query is sent via `POST /query/{process-instances,historic-process-instances,tasks,historic-task-instances}` through `request()` and a server pager reflects `total`
+
+**Given** the connected engine cannot run a filter (6.7.x / 7.0.x / 7.1+ capability matrix)
+**Then** Apply is blocked with an explicit reason — a filter is never dropped silently
+
+**Given** a newer filter, page or sort supersedes a request
+**Then** the older request is aborted; an unknown `?sort=` falls back to the default and is not remembered","type:user-story,state:backlog,area:run,release:1.1.0",1.1.0
+RUN-MIR-020: Instance detail Tasks and Jobs tabs with task links,"
+As Mira (an operator debugging one instance), I want its tasks and jobs next to the diagram, so that I can see what is waiting and act on stuck jobs.
+
+**Acceptance Criteria:**
+
+**Given** `/instances/$id`
+**When** I open `?tab=tasks`
+**Then** all user tasks (open and completed) are listed with every historic page loaded, open tasks linking to `/tasks/$id`
+
+**Given** `?tab=jobs`
+**Then** executable, timer, suspended and dead-letter jobs are shown in one table (dead-letter first) with execute / reschedule / move-to-executable / stacktrace actions using each job's own namespace; suspended jobs are read-only
+
+**Given** an active user task on the Runtime tab or Audit timeline
+**Then** it links to its task detail via `taskId`","type:user-story,state:backlog,area:run,release:1.1.0",1.1.0
+RUN-MIR-021: Migrate a running instance to another definition version,"
+As Mira (an operator after a hotfix deployment), I want to move a running instance to another version of its definition, so that it continues on the fixed model.
+
+**Acceptance Criteria:**
+
+**Given** a running instance and other versions of the same key
+**When** I open Migrate…
+**Then** newer versions are preselectable (never a default downgrade) and current activities come from `GET /runtime/executions`; a truncated executions page blocks validation with an explicit error
+
+**Given** a current activity id missing from the target BPMN
+**Then** Migrate stays disabled until I map it; only changed ids are sent as `activityMappings` to `POST /runtime/process-instances/{id}/migrate`
+
+**Given** success → the detail page remounts on the new version; failure → the modal stays open with the engine error","type:user-story,state:backlog,area:run,release:1.1.0",1.1.0
+RUN-MIR-022: Task identity links panel,"
+As Mira (an operator), I want to see a task's assignee, owner, candidates and participants, so that I know who can act on it.
+
+**Acceptance Criteria:**
+
+**Given** `/tasks/$id`
+**Then** `GET /runtime/tasks/{id}/identitylinks` renders assignee, owner, candidate users/groups and participants, with users linking to their identity detail","type:user-story,state:backlog,area:run,release:1.1.0",1.1.0
+RUN-SYS-001: Maintainer hardening of PR #212,"
+As a maintainer, I want the review findings fixed before merge, so that the contribution ships without known regressions.
+
+**Acceptance Criteria:**
+
+**Given** the maintainer review of 2026-12-23
+**Then** the sticky-sort error screens, migrate downgrade default / truncated-executions / failed-activities cases, Tasks-tab 200-row undercount and the global-provider API-key race in `pingForConn` are fixed with regression tests (commit `b23c53c`); manual-test findings are fixed in commit `32a86c7` — the bundled stack's CORS config allows the API-key header, Copy as curl re-injects the real key, the default status (Running / Open) is shown in the filter bar, and the From/To date inputs no longer overlap; and all 21 PR e2e tests pass against `flowable-rest:7.2.0`","type:user-story,state:backlog,area:run,release:1.1.0",1.1.0
+RUN-MIR-023: Filters hardening,"
+As Mira, I want the filter screens to stay correct at scale and on every supported engine, so that results are trustworthy.
+
+**Acceptance Criteria:**
+
+**Given** `/instances`
+**Then** the Activity column fetch is scoped to the page's instance ids and receives the abort signal
+
+**Given** the Unassigned quick filter on a historic target
+**Then** it is disabled with a reason; engine-unreachable errors are reported as such, not as a version gap
+
+**Given** more than 500 process definitions
+**Then** the picker searches server-side; date `equals` variable filters are range-only or hinted; Task `*Like` fields are version-gated once verified on 6.7 / 7.0","type:user-story,state:backlog,area:run,release:1.1.0",1.1.0
+RUN-MIR-024: Accessibility pass on the new surfaces,"
+As Mira (a keyboard / screen-reader user), I want the new panels and modal to meet the existing a11y bar.
+
+**Acceptance Criteria:**
+
+**Given** the filter panels, definition picker and Migrate modal
+**Then** `aria-controls` only references mounted nodes; `role=""listbox""` has only options; validation issues use a non-chatty live region; `migrate-unmapped` is announced and tied to the disabled button via `aria-describedby`; focus lands on a stable target after a successful migrate","type:user-story,state:backlog,area:run,release:1.1.0",1.1.0
+RUN-SYS-002: Style conformance for the community components,"
+As a maintainer, I want the new components to follow the design-system rules, so that looks, themes and densities apply uniformly.
+
+**Acceptance Criteria:**
+
+**Given** the PR's filter panels, jobs/tasks panels and migrate modal
+**Then** inline `style={{…}}` is replaced by `.adv-*` / existing classes in `src/styles/components.css` using existing tokens, with computed-style assertions where canvas-adjacent","type:user-story,state:backlog,area:run,release:1.1.0",1.1.0
+RUN-MIR-025: Instance detail and migrate polish,"
+As Mira, I want migrate and the instance tabs to handle edge cases, so that I don't mis-migrate.
+
+**Acceptance Criteria:**
+
+**Given** the Migrate modal
+**Then** target activities are limited to wait-state node types; suspended instances and suspended target versions are gated or confirmed
+
+**Given** `/tasks/$id` after a reload
+**Then** the identity-links panel refetches; the migrate e2e uses its own fixture key and cleans up its deployment","type:user-story,state:backlog,area:run,release:1.1.0",1.1.0
+RUN-MIR-026: API-key origin scoping and credential docs,"
+As Mira, I want the API key to go only to my engine, so that it cannot leak to another host.
+
+**Acceptance Criteria:**
+
+**Given** a `request()` with a `base` override
+**Then** the key is attached only when the target origin equals the connection origin
+
+**Given** `docs/deployment-guide.md`
+**Then** it documents the key as a gateway credential stored plaintext in `localStorage` like the Basic password","type:user-story,state:backlog,area:run,release:1.1.0",1.1.0
+RUN-SYS-003: Docs reconciliation,"
+As a maintainer, I want the docs to match the code, so that contributors are not misled.
+
+**Acceptance Criteria:**
+
+**Given** `docs/advanced-filters.md`
+**Then** rows on abort scope, disabled-field behaviour, partial-row handling and 6.7 wildcard support match the code; `docs/index.md` lists it
+
+**Given** `CLAUDE.md`
+**Then** the ""No TypeScript"" convention is corrected to describe the TypeScript + Biome reality","type:user-story,state:backlog,area:run,release:1.1.0",1.1.0
+RUN-MIR-027: Copy as curl for non-Basic auth strategies,"
+As Mira (an operator on a Bearer or OIDC connection), I want Copy as curl to reproduce the request with the right credentials, so that I can replay a logged call in a terminal.
+
+**Acceptance Criteria:**
+
+**Given** a connection using the Bearer or OIDC auth strategy
+**When** I use Copy as curl on an Inspector row
+**Then** the command carries the real `Authorization: Bearer …` header instead of `-u user:password`, via the same intentional clipboard asymmetry as Basic (log stays redacted, clipboard has the real value)
+
+**Given** a Basic connection
+**Then** the existing `-u` output and the API-key header re-injection (Story 40.1) are unchanged
+
+**Given** an OIDC token needs refreshing
+**Then** the copied command uses the currently valid token (or a clear note when none is available) — never `undefined`","type:user-story,state:backlog,area:run,release:1.1.0",1.1.0
+RUN-MIR-028: One-click status switch in the list filter bar,"
+As Mira (an operator scanning running work and history), I want to switch an Instances or Tasks list between its statuses in one click from the filter bar, so that seeing completed items does not require opening the panel, picking a status and pressing Apply.
+
+**Acceptance Criteria:**
+
+**Given** `/instances` or `/tasks`
+**Then** the filter bar shows a status segmented control (Instances: Running / Completed / All; Tasks: Open / Completed / All) with the current status selected, replacing the muted default-status chip from Story 40.6; Active / Suspended stay in the full panel
+
+**Given** I pick another status
+**Then** it is applied immediately (page 1, one query), keeping every other applied filter, and an incompatible sort is reset visibly (existing toast behaviour); unapplied draft edits in the panel are preserved and still flagged as pending
+
+**Given** a status makes an applied filter unsupported (e.g. history-only fields on a running list)
+**Then** the switch is blocked with the same explicit reason the panel shows — never dropped silently
+
+**Given** keyboard or screen-reader use
+**Then** the control is a labelled `radiogroup` with arrow-key navigation and an announced result count; it is covered by a component test and an e2e asserting the issued `POST /query/*` endpoint changes
+
+---
+
+## v2+ Placeholder Epics (no stories — gated)","type:user-story,state:backlog,area:run,release:1.1.0",1.1.0
