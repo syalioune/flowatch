@@ -6,7 +6,7 @@
  * Draft / applied filters live in the in-memory filter store (see
  * filter-store.ts for the sensitivity + isolation rationale). The hook only
  * exposes editing primitives; *running* the query is the route loader's job:
- * `apply()` / `reset()` / `removeChip()` store the new applied filters and
+ * `apply()` / `reset()` / `removeChip()` / `switchStatus()` store the new applied filters and
  * call `reload()`, which the route implements as "go to page 1 (or
  * re-run the loader when already there)". Pagination + sorting stay
  * server-side via the loader's URL-driven deps.
@@ -39,6 +39,8 @@ export interface UseServerSideFilters<T extends FilterShape> {
   reset: () => void;
   /** Remove one applied filter (chip ×) from applied AND draft → reload. */
   removeChip: (key: string) => void;
+  /** Change only the status, in applied AND draft → reload. No-op when unchanged. */
+  switchStatus: (status: T["status"]) => void;
   chips: FilterChip[];
   /** Draft differs from applied (unapplied edits pending). */
   dirty: boolean;
@@ -93,6 +95,19 @@ export function useServerSideFilters<T extends FilterShape>(opts: {
     [update, reload, empty],
   );
 
+  const switchStatus = React.useCallback(
+    (status: T["status"]) => {
+      if (getFilterSession<T>(page, empty).applied.status === status) return;
+      update((s) => ({
+        ...s,
+        applied: { ...s.applied, status },
+        draft: { ...s.draft, status },
+      }));
+      reload();
+    },
+    [page, empty, update, reload],
+  );
+
   const chips = React.useMemo(() => describe(snapshot.applied), [describe, snapshot.applied]);
   const dirty = React.useMemo(
     () => JSON.stringify(snapshot.draft) !== JSON.stringify(snapshot.applied),
@@ -110,6 +125,7 @@ export function useServerSideFilters<T extends FilterShape>(opts: {
     apply,
     reset,
     removeChip,
+    switchStatus,
     chips,
     dirty,
   };

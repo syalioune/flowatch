@@ -13,7 +13,8 @@
  * Isolation: a session is keyed by `<active connection id>|<tenant>|<page>`.
  * Switching the Flowable connection or the tenant therefore shows a fresh,
  * empty filter state for that context; switching back restores the previous
- * one for the lifetime of the tab.
+ * one for the lifetime of the tab. Editing a connection's URL or credentials
+ * drops its sessions: the values were typed for another target.
  *
  * A session holds the DRAFT (what the panel is editing) and the APPLIED
  * filters (what the loader sends). Both live here — not in component state —
@@ -22,7 +23,7 @@
  */
 
 import { api } from "../../api";
-import { SAVED_CONNECTIONS_CHANGED } from "../nav-events";
+import { CONNECTION_TARGET_CHANGED, SAVED_CONNECTIONS_CHANGED } from "../nav-events";
 import { getActiveConnection } from "../saved-connections";
 
 export type FilterPage = "instances" | "tasks";
@@ -90,6 +91,13 @@ if (typeof window !== "undefined") {
   // subscribers so they read the session for the new context.
   window.addEventListener(SAVED_CONNECTIONS_CHANGED, emit);
   window.addEventListener("conn:config-changed", emit);
+  window.addEventListener(CONNECTION_TARGET_CHANGED, (e) => {
+    const prefix = `${(e as CustomEvent<{ id: string }>).detail.id}|`;
+    for (const map of [sessions, views]) {
+      for (const key of [...map.keys()]) if (key.startsWith(prefix)) map.delete(key);
+    }
+    emit();
+  });
 }
 
 // ── List view (page / size / sort / order) ────────────────────────────────

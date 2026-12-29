@@ -24,6 +24,7 @@ const panel = (over: Partial<AdvancedFilterPanelProps> = {}) => (
     quick={null}
     advanced={null}
     variables={null}
+    status={{ value: "a", options: [], issuesFor: () => [], onSwitch: vi.fn() }}
     {...over}
   />
 );
@@ -83,5 +84,40 @@ describe("AdvancedFilterPanel validation announcements", () => {
     render(panel({ issues: [...issue("First."), { field: "g", message: "Second" }] }));
     tick(1000);
     expect(announcer().textContent).toBe("First. Second");
+  });
+});
+
+describe("AdvancedFilterPanel result count announcements", () => {
+  const count = () => screen.getByTestId("filters-count-announcer");
+
+  it("announces the count after a pause, and is silent while loading", () => {
+    vi.useFakeTimers();
+    const { rerender } = render(panel({ total: 3 }));
+    expect(count().getAttribute("role")).toBe("status");
+    expect(screen.getByTestId("filters-result-count").hasAttribute("aria-live")).toBe(false);
+    tick(1000);
+    expect(count().textContent).toBe("3 results");
+    rerender(panel({ total: 3, loading: true }));
+    expect(count().textContent).toBe("");
+    // The same count again is still announced: the region was emptied.
+    rerender(panel({ total: 3 }));
+    expect(count().textContent).toBe("");
+    tick(1000);
+    expect(count().textContent).toBe("3 results");
+  });
+
+  it("a panel that mounts with the count known starts empty, then announces it", () => {
+    vi.useFakeTimers();
+    render(panel({ total: 1, open: false }));
+    expect(count().textContent).toBe("");
+    tick(1000);
+    expect(count().textContent).toBe("1 result");
+  });
+
+  it("announces nothing without a count (failed load)", () => {
+    vi.useFakeTimers();
+    render(panel({ total: null }));
+    tick(2000);
+    expect(count().textContent).toBe("");
   });
 });

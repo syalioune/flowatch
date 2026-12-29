@@ -23,7 +23,7 @@
 
 import { api } from "../api";
 import { type AuthStrategyConfig, parseAuthStrategyConfig } from "./auth-strategy-config";
-import { SAVED_CONNECTIONS_CHANGED } from "./nav-events";
+import { CONNECTION_TARGET_CHANGED, SAVED_CONNECTIONS_CHANGED } from "./nav-events";
 import { randomId } from "./random-id";
 
 // Story 23.2: the permissive 23.1 typedef is dropped; `AuthStrategyConfig`
@@ -281,10 +281,37 @@ export function addConnection(input: Omit<SavedConnection, "id">): SavedConnecti
   return created;
 }
 
+/** The URL `request()` uses as its base: `baseUrl` plus `servicePath`, unless already in it. */
+function effectiveBaseUrl(c: SavedConnection): string {
+  const servicePath = normalizePrefix(c.servicePath);
+  const base = c.baseUrl.replace(/\/+$/, "");
+  return servicePath && !base.endsWith(servicePath) ? base + servicePath : base;
+}
+
+/**
+ * What a connection talks to, and as whom, as a comparable string. A missing
+ * `authStrategyConfig` means Basic with `username` / `password`: the Edit modal
+ * always writes the config, so a rename must not look like a new target.
+ */
+function targetOf(c: SavedConnection): string {
+  const auth = c.authStrategyConfig;
+  return JSON.stringify([
+    effectiveBaseUrl(c),
+    c.apiKey ?? "",
+    !auth || auth.kind === "basic"
+      ? ["basic", c.username ?? "", c.password ?? ""]
+      : auth.kind === "bearer"
+        ? ["bearer", auth.config.token]
+        : ["oidc", auth.config.issuer, auth.config.clientId, auth.config.scopes],
+  ]);
+}
+
 /**
  * Merge a partial patch over an existing entity. Throws on missing id or on
  * label collision with a DIFFERENT entry (same-entry no-op label is allowed).
- * Dispatches {@link SAVED_CONNECTIONS_CHANGED}.
+ * Dispatches {@link SAVED_CONNECTIONS_CHANGED}, preceded by
+ * {@link CONNECTION_TARGET_CHANGED} when the URL or the credentials changed.
+ * Such an edit of the ACTIVE connection is applied at once, like a switch.
  */
 export function updateConnection(
   id: string,
@@ -308,6 +335,15 @@ export function updateConnection(
   }
   state.connections[idx] = updated;
   saveConnections(state);
+  if (targetOf(current) !== targetOf(updated)) {
+    try {
+      window.dispatchEvent(new CustomEvent(CONNECTION_TARGET_CHANGED, { detail: { id } }));
+    } catch {
+      /* SSR / non-DOM context */
+    }
+    // Otherwise requests keep going to the old target until the next switch.
+    if (state.activeId === id) return setActiveConnection(id);
+  }
   dispatch();
   return updated;
 }
@@ -341,17 +377,9 @@ export function setActiveConnection(id: string): SavedConnection {
   if (!selected) throw new Error(`Connection ${id} not found`);
   state.activeId = id;
   saveConnections(state);
-  // Compute the URL that request() uses as its direct base.
-  // If servicePath is set and baseUrl doesn't already end with it, append it
-  // so request("/runtime/tasks") → baseUrl + "/runtime/tasks" (correct).
-  // Backward-compat: existing connections that embed the service path in
-  // baseUrl and have no servicePath fall through unchanged (sp is falsy).
-  const sp = selected.servicePath;
-  const rawBase = selected.baseUrl.replace(/\/+$/, "");
-  const effectiveBaseUrl = sp && !rawBase.endsWith(sp) ? rawBase + sp : rawBase;
   api.setConfig({
-    baseUrl: effectiveBaseUrl,
-    servicePath: sp,
+    baseUrl: effectiveBaseUrl(selected),
+    servicePath: selected.servicePath,
     // Missing username/password (Bearer/OIDC connections) defaults to "".
     username: selected.username ?? "",
     password: selected.password ?? "",

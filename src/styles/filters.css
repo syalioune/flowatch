@@ -63,31 +63,27 @@
   font-size: 12px;
   color: var(--fg-soft);
 }
-.adv-status-default {
+.adv-status {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  max-width: 320px;
-  padding: 2px 9px;
-  border: 1px dashed var(--line);
-  border-radius: 999px;
-  background: transparent;
-  font: inherit;
   font-size: 12px;
   color: var(--fg-soft);
-  cursor: pointer;
 }
-.adv-status-default:hover {
-  background: var(--bg-hover);
-  color: var(--fg);
+.adv-status-options {
+  display: inline-flex;
+  gap: 4px;
 }
-.adv-status-default:focus-visible {
+.adv-status [role="radio"]:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
-.adv-status-default .adv-chip-val {
-  font-family: var(--font-mono);
-  color: var(--fg);
+.adv-status [aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.adv-status [aria-disabled="true"]:hover {
+  background: var(--bg);
 }
 .adv-chip .adv-chip-val {
   font-family: var(--font-mono);
@@ -232,6 +228,9 @@
   background: color-mix(in oklab, var(--bad) 8%, transparent);
   color: var(--bad-fg);
   font-size: 12px;
+}
+.adv-refused .adv-issues {
+  margin: 0 10px 10px;
 }
 .adv-issues ul {
   margin: 4px 0 0;

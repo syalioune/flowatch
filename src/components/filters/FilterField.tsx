@@ -3,10 +3,11 @@
 /**
  * One labelled filter input for the advanced-filter panels. Presentational:
  * the caller owns the value. A `disabledReason` disables the control AND shows
- * the reason — unsupported filters are never hidden or dropped silently.
+ * the reason — unsupported filters are never hidden or dropped silently. A text
+ * input that holds a value stays editable, so the value can be cleared.
  */
 
-import type React from "react";
+import React from "react";
 
 export interface FilterFieldProps {
   id: string;
@@ -36,7 +37,9 @@ export const FilterField: React.FC<FilterFieldProps> = ({
   options,
   testId,
 }) => {
-  const disabled = !!disabledReason;
+  // Not disabled under the cursor either: that would drop the focus.
+  const [focused, setFocused] = React.useState(false);
+  const disabled = !!disabledReason && (!!options || (value === "" && !focused));
   const describedBy = disabledReason || hint ? `${id}-hint` : undefined;
   return (
     <div className="adv-field" data-disabled={disabled ? "1" : "0"}>
@@ -65,6 +68,8 @@ export const FilterField: React.FC<FilterFieldProps> = ({
           type={type}
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           placeholder={placeholder}
           disabled={disabled}
           aria-invalid={invalid || undefined}

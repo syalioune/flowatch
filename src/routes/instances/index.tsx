@@ -12,7 +12,8 @@
  *     query body; the count comes from the engine's `total`.
  *   - page/size/sort/order live in the URL; filter values live only in the
  *     in-memory filter session (never URL / history / storage).
- *   - The loader's AbortSignal cancels a superseded query.
+ *   - A reload cancels the running query and starts it again; leaving the page
+ *     aborts it (list-loader.ts).
  *   - The Activity column is filled for the current page only: one activity
  *     request per running row, because Flowable's historic activity endpoints
  *     accept a single processInstanceId.
@@ -40,6 +41,13 @@ import {
   loadEngineCapabilities,
 } from "../../lib/filters/engine-capabilities";
 import { getFilterSession, getListView } from "../../lib/filters/filter-store";
+import {
+  isStaleListError,
+  reloadAfter,
+  runListLoader,
+  useListLoading,
+  useListSource,
+} from "../../lib/filters/list-loader";
 import {
   FilterValidationError,
   type ListSearch,
@@ -135,6 +143,7 @@ export const loadProcessInstances = async (
   signal?: AbortSignal,
 ): Promise<InstancesLoaderData> => {
   const caps = await loadEngineCapabilities();
+  signal?.throwIfAborted();
   const view = resolveListView(
     "instances",
     search,
@@ -188,16 +197,23 @@ export const groupActivitiesByInstance = (
 };
 
 const instancesSearch = z.object(listSearchShape);
+const instancesDeps = (search: z.infer<typeof instancesSearch>) => ({
+  page: search.page,
+  size: search.size,
+  sort: search.sort,
+  order: search.order,
+});
 
 export const Route = createFileRoute("/instances/")({
   validateSearch: instancesSearch,
-  loaderDeps: ({ search }) => ({
-    page: search.page,
-    size: search.size,
-    sort: search.sort,
-    order: search.order,
-  }),
-  loader: ({ deps, abortController }) => loadProcessInstances(deps, abortController.signal),
+  loaderDeps: ({ search }) => instancesDeps(search),
+  loader: ({ deps }) =>
+    runListLoader({
+      path: "/instances",
+      deps,
+      depsOf: (search) => instancesDeps(instancesSearch.parse(search)),
+      load: (signal) => loadProcessInstances(deps, signal),
+    }),
   staticData: {
     title: "Process instances",
     endpoints: [
@@ -219,21 +235,30 @@ export const Route = createFileRoute("/instances/")({
     ],
   },
   component: ProcessInstancesRoute,
-  pendingComponent: () => (
+  pendingComponent: InstancesPending,
+  errorComponent: InstancesError,
+});
+
+function InstancesPending() {
+  return (
     <PageChrome loading>
       <TableSkeleton columns={7} rows={6} />
     </PageChrome>
-  ),
-  errorComponent: ({ error, reset }) => (
+  );
+}
+
+function InstancesError({ error, reset }: { error: Error; reset: () => void }) {
+  const source = useListSource();
+  if (isStaleListError(error, source)) return <InstancesPending />;
+  return (
     <PageChrome>
       <ErrorBox error={error} onRetry={reset} />
     </PageChrome>
-  ),
-});
+  );
+}
 
 /** URL navigation helpers shared by every route state (pending/error/ok). */
 function useInstancesNav() {
-  const search = Route.useSearch();
   const navigate = useNavigate({ from: "/instances/" });
   const router = useRouter();
   const go = React.useCallback(
@@ -242,17 +267,19 @@ function useInstancesNav() {
   );
   /** Re-run the query from page 1 (after filters changed). */
   const reloadFirstPage = React.useCallback(() => {
-    const current = search.page ?? getListView("instances")?.page ?? 1;
-    const view = getListView("instances");
-    // A sort that the (possibly new) endpoint cannot execute is reset to the
-    // default — and the operator is told so (never silently).
-    const filters = getFilterSession("instances", emptyInstanceFilters).applied;
-    const target = instanceTarget(filters.status);
-    const sortKey = search.sort ?? view?.sort ?? "";
-    const opt = INSTANCE_SORTS.find((o) => o.key === sortKey);
-    const patch: ListSearch = { page: 1 };
-    void loadEngineCapabilities().then((caps) => {
-      const reason = opt && sortUnavailableReason(opt, target, caps);
+    const run = (caps: EngineCapabilities) => {
+      // The router's latest location: during a load, the rendered one is older.
+      // An invalid search keeps its error screen.
+      const search = instancesSearch.safeParse(router.latestLocation.search).data;
+      const view = getListView("instances");
+      const current = search?.page ?? view?.page ?? 1;
+      const filters = getFilterSession("instances", emptyInstanceFilters).applied;
+      const sortKey = search?.sort ?? view?.sort ?? "";
+      const opt = INSTANCE_SORTS.find((o) => o.key === sortKey);
+      const patch: ListSearch = { page: 1 };
+      // A sort that the (possibly new) endpoint cannot execute is reset to the
+      // default — and the operator is told so (never silently).
+      const reason = opt && sortUnavailableReason(opt, instanceTarget(filters.status), caps);
       if (reason) {
         patch.sort = DEFAULT_INSTANCE_SORT;
         toast({
@@ -264,8 +291,10 @@ function useInstancesNav() {
       }
       if (current !== 1 || patch.sort !== undefined) void go(patch);
       else void router.invalidate({ filter: (r) => r.routeId === "/instances/" });
-    });
-  }, [search.page, search.sort, go, router]);
+    };
+    const pathname = () => router.latestLocation.pathname;
+    void reloadAfter("/instances", loadEngineCapabilities(), pathname, run);
+  }, [go, router]);
   return { go, reloadFirstPage };
 }
 
@@ -308,9 +337,17 @@ function ProcessInstancesRoute() {
   const router = useRouter();
   const navigate = useNavigate();
   const { go } = useInstancesNav();
-  const isLoading = useRouterState({ select: (s) => s.isLoading });
+  const routerLoading = useRouterState({ select: (s) => s.isLoading });
+  const isLoading = useListLoading("/instances") || routerLoading;
   const [cancelTarget, setCancelTarget] = React.useState<FlowableProcessInstance | null>(null);
   const cancelTriggerRef = React.useRef<HTMLElement | null>(null);
+  const source = useListSource();
+  // An open dialog belongs to the connection it was opened on.
+  const [dialogSource, setDialogSource] = React.useState(source);
+  if (dialogSource !== source) {
+    setDialogSource(source);
+    setCancelTarget(null);
+  }
   const hasFilters =
     JSON.stringify(getFilterSession("instances", emptyInstanceFilters).applied) !==
     JSON.stringify(emptyInstanceFilters());
@@ -339,6 +376,9 @@ function ProcessInstancesRoute() {
       disabled={isLoading}
     />
   );
+
+  // Rows of the previous connection, until the new one answers.
+  if (data.source !== source) return <InstancesPending />;
 
   if (instancesPage.data.length === 0) {
     const entry = hasFilters ? emptyStates.filteredResults : emptyStates.instances;

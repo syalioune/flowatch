@@ -113,7 +113,9 @@ test("operator golden path: definitions → start → instance → claim → com
 
   // The Tasks screen defaults to filter="all". The first task with "Approve loan"
   // belongs to the instance we just started.
-  const allFilter = page.locator(".seg-btn").filter({ hasText: "All" });
+  const allFilter = page
+    .getByTestId("tasks-assignee-filter")
+    .getByRole("button", { name: "All", exact: true });
   await allFilter.click();
 
   // Story 11.1 replaced the legacy task-card panel with the canonical-archetype

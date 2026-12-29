@@ -9,7 +9,7 @@
 
 import type React from "react";
 import { api } from "../../api";
-import { instanceChips, instanceStatusLabel } from "../../lib/filters/active-filters";
+import { instanceChips } from "../../lib/filters/active-filters";
 import type { EngineCapabilities } from "../../lib/filters/engine-capabilities";
 import {
   buildInstanceQuery,
@@ -34,6 +34,13 @@ export const INSTANCE_STATUS_OPTIONS: { value: InstanceStatus; label: string }[]
   { value: "suspended", label: "Suspended" },
   { value: "completed", label: "Completed (history)" },
   { value: "all", label: "All incl. completed (history)" },
+];
+
+/** One-click statuses of the filter bar; the panel's select offers the rest. */
+const BAR_STATUSES: { value: InstanceStatus; label: string }[] = [
+  { value: "running", label: "Running" },
+  { value: "completed", label: "Completed" },
+  { value: "all", label: "All" },
 ];
 
 /** Validate a draft with the same builder the loader uses (sort excluded). */
@@ -172,9 +179,11 @@ export const InstanceFilterPanel: React.FC<InstanceFilterPanelProps> = ({
       advancedOpen={f.advancedOpen}
       onAdvancedOpenChange={f.setAdvancedOpen}
       chips={f.chips}
-      defaultStatus={{
-        label: instanceStatusLabel(f.applied.status),
-        hint: 'Running includes suspended instances. Choose "Completed" or "All" to see finished ones.',
+      status={{
+        value: f.applied.status,
+        options: BAR_STATUSES,
+        issuesFor: (s) => draftIssues({ ...f.applied, status: s as InstanceStatus }, caps),
+        onSwitch: (s) => f.switchStatus(s as InstanceStatus),
       }}
       onRemoveChip={f.removeChip}
       total={total}

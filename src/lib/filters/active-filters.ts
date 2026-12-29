@@ -54,24 +54,11 @@ export const TASK_FIELD_LABELS: FieldDef<TaskFilters>[] = [
   { key: "tenantId", label: "Tenant" },
 ];
 
-const INSTANCE_STATUS_LABEL: Record<InstanceFilters["status"], string> = {
-  running: "Running",
+/** Only these get a chip: the status control of the filter bar shows the others. */
+const STATUS_CHIP_LABEL: Record<string, string | undefined> = {
   active: "Active",
   suspended: "Suspended",
-  completed: "Completed",
-  all: "All (incl. completed)",
 };
-
-const TASK_STATUS_LABEL: Record<TaskFilters["status"], string> = {
-  open: "Open",
-  active: "Active",
-  suspended: "Suspended",
-  completed: "Completed",
-  all: "All (incl. completed)",
-};
-
-export const instanceStatusLabel = (s: InstanceFilters["status"]) => INSTANCE_STATUS_LABEL[s];
-export const taskStatusLabel = (s: TaskFilters["status"]) => TASK_STATUS_LABEL[s];
 
 const fmtDate = (raw: string) => raw.replace("T", " ");
 
@@ -84,13 +71,13 @@ function variableChip(c: VariableCondition): FilterChip {
   };
 }
 
-function chipsFor<T extends { variables: VariableCondition[] }>(
+function chipsFor<T extends { variables: VariableCondition[]; status: string }>(
   f: T,
   fields: FieldDef<T>[],
-  status: { key: string; value: string; isDefault: boolean },
 ): FilterChip[] {
   const out: FilterChip[] = [];
-  if (!status.isDefault) out.push({ key: "status", label: "Status", value: status.value });
+  const status = STATUS_CHIP_LABEL[f.status];
+  if (status) out.push({ key: "status", label: "Status", value: status });
   for (const d of fields) {
     const v = String(f[d.key] ?? "").trim();
     if (!v) continue;
@@ -101,18 +88,9 @@ function chipsFor<T extends { variables: VariableCondition[] }>(
 }
 
 export const instanceChips = (f: InstanceFilters): FilterChip[] =>
-  chipsFor(f, INSTANCE_FIELD_LABELS, {
-    key: "status",
-    value: INSTANCE_STATUS_LABEL[f.status],
-    isDefault: f.status === "running",
-  });
+  chipsFor(f, INSTANCE_FIELD_LABELS);
 
-export const taskChips = (f: TaskFilters): FilterChip[] =>
-  chipsFor(f, TASK_FIELD_LABELS, {
-    key: "status",
-    value: TASK_STATUS_LABEL[f.status],
-    isDefault: f.status === "open",
-  });
+export const taskChips = (f: TaskFilters): FilterChip[] => chipsFor(f, TASK_FIELD_LABELS);
 
 /** Remove one chip's filter (returns a new object). */
 export function removeFilterChip<T extends { variables: VariableCondition[]; status: string }>(

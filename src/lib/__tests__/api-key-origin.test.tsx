@@ -135,12 +135,12 @@ describe("request funnel", () => {
     expect(sent().headers).not.toHaveProperty("X-APIKey");
   });
 
-  it("does not send an edited key to the old origin", async () => {
+  it("applies an edited URL and key at once, never the new key on the old origin", async () => {
     const conn = connect();
     updateConnection(conn.id, { baseUrl: OTHER, apiKey: EDITED_KEY });
     await api.runRaw("GET", "/probe");
-    expect(sent().url).toBe(`${ENGINE}/probe`);
-    expect(sent().headers).not.toHaveProperty("X-APIKey");
+    expect(sent().url).toBe(`${OTHER}/probe`);
+    expect(sent().headers["X-APIKey"]).toBe(EDITED_KEY);
   });
 
   it("still sends the tested key when pinging another origin", async () => {

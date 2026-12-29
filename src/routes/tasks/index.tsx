@@ -43,6 +43,13 @@ import {
   subscribeFilterSessions,
 } from "../../lib/filters/filter-store";
 import {
+  isStaleListError,
+  reloadAfter,
+  runListLoader,
+  useListLoading,
+  useListSource,
+} from "../../lib/filters/list-loader";
+import {
   FilterValidationError,
   type ListSearch,
   listSearchShape,
@@ -79,6 +86,13 @@ type TaskWide = FlowableTask & {
 const tasksSearch = z.object({
   assignee: z.enum(["me", "all", "unassigned"]).optional(),
   ...listSearchShape,
+});
+const tasksDeps = (search: z.infer<typeof tasksSearch>) => ({
+  assignee: search.assignee ?? ("all" as TasksAssignee),
+  page: search.page,
+  size: search.size,
+  sort: search.sort,
+  order: search.order,
 });
 
 export type TasksAssignee = "me" | "all" | "unassigned";
@@ -118,6 +132,7 @@ export const loadTasks = async (
     }, 0);
   }
   const caps = await loadEngineCapabilities();
+  signal?.throwIfAborted();
   const view = resolveListView(
     "tasks",
     search,
@@ -169,19 +184,14 @@ const priTone = (p: number | undefined): "warn" | "mute" | "ok" => {
 
 export const Route = createFileRoute("/tasks/")({
   validateSearch: tasksSearch,
-  loaderDeps: ({ search }) => ({
-    assignee: search.assignee ?? ("all" as TasksAssignee),
-    page: search.page,
-    size: search.size,
-    sort: search.sort,
-    order: search.order,
-  }),
-  loader: ({ deps, abortController }) =>
-    loadTasks(
-      deps.assignee,
-      { page: deps.page, size: deps.size, sort: deps.sort, order: deps.order },
-      abortController.signal,
-    ),
+  loaderDeps: ({ search }) => tasksDeps(search),
+  loader: ({ deps }) =>
+    runListLoader({
+      path: "/tasks",
+      deps,
+      depsOf: (search) => tasksDeps(tasksSearch.parse(search)),
+      load: (signal) => loadTasks(deps.assignee, deps, signal),
+    }),
   staticData: {
     title: "Tasks",
     endpoints: [
@@ -279,8 +289,7 @@ function PageChrome({ children, onRefresh, total = null, loading = false }: Page
 }
 
 function useFilterNav() {
-  const search = Route.useSearch();
-  const assignee: TasksAssignee = search.assignee ?? "all";
+  const assignee: TasksAssignee = Route.useSearch().assignee ?? "all";
   const navigate = useNavigate({ from: "/tasks/" });
   const router = useRouter();
   const go = React.useCallback(
@@ -291,16 +300,19 @@ function useFilterNav() {
   // Quick-filter change narrows the result set → back to page 1.
   const onFilterChange = (next: TasksAssignee) => go({ assignee: next, page: 1 });
   const reloadFirstPage = React.useCallback(() => {
-    const view = getListView("tasks");
-    const current = search.page ?? view?.page ?? 1;
-    const filters = getFilterSession("tasks", emptyTaskFilters).applied;
-    const target = taskTarget(filters.status);
-    const sortKey = search.sort ?? view?.sort ?? "";
-    const opt = TASK_SORTS.find((o) => o.key === sortKey);
-    const patch: ListSearch = { page: 1 };
-    void loadEngineCapabilities().then((caps) => {
-      // Reset an incompatible sort to the default — visibly, never silently.
-      const reason = opt && sortUnavailableReason(opt, target, caps);
+    const run = (caps: EngineCapabilities) => {
+      // The router's latest location: during a load, the rendered one is older.
+      // An invalid search keeps its error screen.
+      const search = tasksSearch.safeParse(router.latestLocation.search).data;
+      const view = getListView("tasks");
+      const current = search?.page ?? view?.page ?? 1;
+      const filters = getFilterSession("tasks", emptyTaskFilters).applied;
+      const sortKey = search?.sort ?? view?.sort ?? "";
+      const opt = TASK_SORTS.find((o) => o.key === sortKey);
+      const patch: ListSearch = { page: 1 };
+      // A sort that the (possibly new) endpoint cannot execute is reset to the
+      // default — and the operator is told so (never silently).
+      const reason = opt && sortUnavailableReason(opt, taskTarget(filters.status), caps);
       if (reason) {
         patch.sort = DEFAULT_TASK_SORT;
         toast({
@@ -312,8 +324,10 @@ function useFilterNav() {
       }
       if (current !== 1 || patch.sort !== undefined) void go(patch);
       else void router.invalidate({ filter: (r) => r.routeId === "/tasks/" });
-    });
-  }, [search.page, search.sort, go, router]);
+    };
+    const pathname = () => router.latestLocation.pathname;
+    void reloadAfter("/tasks", loadEngineCapabilities(), pathname, run);
+  }, [go, router]);
   return { assignee: assignee as TasksAssignee, onFilterChange, reloadFirstPage, go };
 }
 
@@ -331,6 +345,8 @@ interface TasksErrorProps {
 }
 
 function TasksError({ error, reset }: TasksErrorProps) {
+  const source = useListSource();
+  if (isStaleListError(error, source)) return <TasksPending />;
   return (
     <PageChrome>
       <ErrorBox error={error} onRetry={reset} />
@@ -343,7 +359,9 @@ function TasksRoute() {
   const data = loaded.tasks;
   const historic = loaded.target === "historic-task";
   const { go } = useFilterNav();
-  const isLoading = useRouterState({ select: (s) => s.isLoading });
+  const routerLoading = useRouterState({ select: (s) => s.isLoading });
+  const isLoading = useListLoading("/tasks") || routerLoading;
+  const source = useListSource();
   const hasFilters =
     JSON.stringify(getFilterSession("tasks", emptyTaskFilters).applied) !==
     JSON.stringify(emptyTaskFilters());
@@ -365,6 +383,12 @@ function TasksRoute() {
   // RowActionMenu trigger.
   const [delegateTarget, setDelegateTarget] = React.useState<FlowableTask | null>(null);
   const delegateTriggerRef = React.useRef<HTMLElement | null>(null);
+  // An open dialog belongs to the connection it was opened on.
+  const [dialogSource, setDialogSource] = React.useState(source);
+  if (dialogSource !== source) {
+    setDialogSource(source);
+    setDelegateTarget(null);
+  }
 
   const refresh = () => router.invalidate({ filter: (r) => r.routeId === "/tasks/" });
   const openDetail = (id: string) => navigate({ to: "/tasks/$id", params: { id } });
@@ -499,6 +523,9 @@ function TasksRoute() {
       disabled={isLoading}
     />
   );
+
+  // Rows of the previous connection, until the new one answers.
+  if (loaded.source !== source) return <TasksPending />;
 
   if (data.data.length === 0) {
     const entry = hasFilters ? emptyStates.filteredResults : emptyStates.tasks;
