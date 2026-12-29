@@ -23,6 +23,7 @@ import {
   markOidcProviderMounted,
   OIDC_AUTH_CHANGED,
   type OidcProviderConfig,
+  oidcProviderKey,
   setOidcTokenAccessor,
 } from "./oidc-accessor";
 
@@ -56,7 +57,11 @@ export function OidcTokenBridge() {
       // trigger signinSilent here — getToken runs on EVERY api.* call, and an
       // iframe silent-auth per request would storm the IdP. automaticSilentRenew
       // keeps the token fresh proactively; explicit sign-in handles the rest.
-      getToken: async () => (auth.isAuthenticated && auth.user ? auth.user.access_token : null),
+      // `isAuthenticated` is only computed when a user is loaded, so it stays true
+      // after a failed renew: also check the live `expired` getter (undefined when
+      // the provider gives no expiry, which counts as valid).
+      getToken: async () =>
+        auth.isAuthenticated && auth.user && !auth.user.expired ? auth.user.access_token : null,
       signIn: () => void auth.signinRedirect(),
       signOut: () => void auth.signoutRedirect(),
       // Best-effort silent renew (no interactive redirect) — called by
@@ -86,7 +91,8 @@ export function renderWithOidc(
   tree: React.ReactNode,
   oidcCfg: OidcProviderConfig,
 ): void {
-  markOidcProviderMounted();
+  const providerKey = oidcProviderKey(oidcCfg);
+  markOidcProviderMounted(providerKey);
   ReactDOM.createRoot(rootEl).render(
     <AuthProvider
       authority={oidcCfg.authority}
@@ -97,7 +103,7 @@ export function renderWithOidc(
       automaticSilentRenew
       userStore={inMemoryUserStore}
       onSigninCallback={cleanCallbackUrl}
-      key={`${oidcCfg.authority}|${oidcCfg.client_id}`}
+      key={providerKey}
     >
       <OidcTokenBridge />
       {tree}

@@ -6,10 +6,11 @@
  * SECURITY NOTE — intentional asymmetry with NFR-8:
  *   API_LOG redacts the Authorization header (NFR-8: passive observation
  *   must not leak credentials). The clipboard output here is the
- *   inverse: it intentionally includes the real username:password from
- *   api.config() because the user explicitly clicked "Copy as curl" —
- *   clipboard access is gated by user intent. See Epic 7 retro §6 item 4
- *   for the design discussion.
+ *   inverse: it intentionally includes the real credentials — the
+ *   username:password from api.config(), or the Bearer / OIDC access token
+ *   passed as `authorization` — because the user explicitly clicked "Copy
+ *   as curl": clipboard access is gated by user intent. See Epic 7 retro §6
+ *   item 4 for the design discussion. Never render or log the output.
  */
 
 import type { ApiLogEntry, FlowableConfig } from "../api";
@@ -55,13 +56,24 @@ function isMultipartDeploy(entry: ApiLogEntry): boolean {
  * the redacted value (`***`), so — like the Basic credentials — the clipboard
  * output re-injects the real key, but only for requests that actually carried
  * the API-key header (the entry's header NAME is reused).
+ *
+ * `authorization` is a full `Authorization` value (Bearer / OIDC connections).
+ * When given, it replaces `-u` and the Basic credentials of `cfg` are not used.
  */
-export function buildCurlCommand(entry: ApiLogEntry, cfg: FlowableConfig, apiKey?: string): string {
+export function buildCurlCommand(
+  entry: ApiLogEntry,
+  cfg: FlowableConfig,
+  apiKey?: string,
+  authorization?: string,
+): string {
   if (isMultipartDeploy(entry)) return CURL_MULTIPART;
 
   // Nullish-coerce username/password so a partial-hydrated config doesn't
   // ship "undefined:undefined" into the clipboard (review patch).
-  const creds = `'${shellEscapeSingle(`${cfg.username ?? ""}:${cfg.password ?? ""}`)}'`;
+  const credentials =
+    authorization === undefined
+      ? `-u '${shellEscapeSingle(`${cfg.username ?? ""}:${cfg.password ?? ""}`)}'`
+      : `-H '${shellEscapeSingle(`Authorization: ${authorization}`)}'`;
   const url = `'${shellEscapeSingle(normalizeUrl(entry.url))}'`;
 
   // Honour the captured Accept (raw=true paths send `*/*`; reproducing as
@@ -70,7 +82,7 @@ export function buildCurlCommand(entry: ApiLogEntry, cfg: FlowableConfig, apiKey
   const accept = entry.headers?.Accept ?? "application/json";
 
   const lines: string[] = [
-    `curl -u ${creds}`,
+    `curl ${credentials}`,
     `  -X ${entry.method}`,
     `  -H 'Accept: ${shellEscapeSingle(accept)}'`,
   ];

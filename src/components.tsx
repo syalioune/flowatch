@@ -6,9 +6,16 @@ import noticeContent from "../NOTICE?raw";
 import { API_LOG, type ApiLogEntry, api, type FlowableConfig, type HTTPMethod } from "./api";
 import { ConnectionSwitch } from "./components/ConnectionSwitch";
 import { ManageConnectionsPanel } from "./components/ManageConnectionsPanel";
+import type { AuthStrategyKind } from "./lib/auth-strategy-config";
 import { buildCurlCommand, CURL_MULTIPART, CURL_UNSERIALIZABLE } from "./lib/curl";
 import { errorStatus } from "./lib/error";
-import { apiKeyForUrl } from "./lib/install-auth-strategy";
+import {
+  activeAuthKind,
+  apiKeyForUrl,
+  type CurlCredentials,
+  curlCredentialsFor,
+} from "./lib/install-auth-strategy";
+import { SAVED_CONNECTIONS_CHANGED } from "./lib/nav-events";
 import { randomId } from "./lib/random-id";
 import { type RouteEndpoint, useRouteMeta } from "./lib/route-meta";
 
@@ -575,7 +582,13 @@ function AboutTab() {
   );
 }
 
-const buildFetchSnippet = (cfg: FlowableConfig, ep: RouteEndpoint): string => {
+// "Try it" snippets are redacted teaching text: they show the auth scheme of the
+// active connection, never a credential. The executable command is buildCurlCommand.
+const buildFetchSnippet = (
+  cfg: FlowableConfig,
+  ep: RouteEndpoint,
+  authKind: AuthStrategyKind,
+): string => {
   const u = `${cfg.baseUrl.replace(/\/$/, "")}${ep.path}`;
   // The literal token "fetch" + open-paren appearing in source would trip
   // the Pattern P-001 grep (scripts/ci/check-fetch-funnel.sh). Building
@@ -583,14 +596,14 @@ const buildFetchSnippet = (cfg: FlowableConfig, ep: RouteEndpoint): string => {
   // clean (no p-001-allow marker leaking into the user's clipboard) AND
   // keeps the source free of an actual call-token (review patch).
   const FETCH = "fetch";
+  const basic = authKind === "basic";
   return `// ${ep.desc || ""}
-const auth = btoa("${cfg.username}:••••");
-const res = await ${FETCH}(
+${basic ? `const auth = btoa("${cfg.username}:••••");\n` : ""}const res = await ${FETCH}(
   "${u}",
   {
     method: "${ep.method}",
     headers: {
-      "Authorization": "Basic " + auth,
+      "Authorization": ${basic ? `"Basic " + auth` : `"Bearer ••••"`},
       "Accept":        "application/json"${
         ep.method !== "GET"
           ? `,
@@ -608,9 +621,14 @@ const res = await ${FETCH}(
 const data = await res.json();`;
 };
 
-const buildCurlSnippet = (cfg: FlowableConfig, ep: RouteEndpoint): string => {
+const buildCurlSnippet = (
+  cfg: FlowableConfig,
+  ep: RouteEndpoint,
+  authKind: AuthStrategyKind,
+): string => {
   const u = `${cfg.baseUrl.replace(/\/$/, "")}${ep.path}`;
-  return `curl -u ${cfg.username}:•••• \\
+  const auth = authKind === "basic" ? `-u ${cfg.username}:••••` : `-H "Authorization: Bearer ••••"`;
+  return `curl ${auth} \\
   -X ${ep.method} \\
   -H "Accept: application/json"${ep.method !== "GET" ? ` \\\n  -H "Content-Type: application/json"` : ""} \\
   "${u}"`;
@@ -656,12 +674,25 @@ function matchStatusBucket(status: number, filter: StatusFilter): boolean {
   return status >= 500 || status === 0;
 }
 
+const curlCommandWith = (entry: ApiLogEntry, creds: CurlCredentials): string => {
+  const cfg = api.config();
+  // A command with a placeholder carries no real credential, so no API key either.
+  const key = creds.kind === "missing" ? "" : apiKeyForUrl(entry.url);
+  if (creds.kind === "basic") return buildCurlCommand(entry, cfg, key);
+  if (creds.kind === "authorization") return buildCurlCommand(entry, cfg, key, creds.value);
+  return creds.scheme === "basic"
+    ? buildCurlCommand(entry, { ...cfg, username: "<username>", password: "<password>" }, key)
+    : buildCurlCommand(entry, cfg, key, "Bearer <access-token>");
+};
+
 // Per-row Copy-as-curl button. Lives outside ApiInspector so each row carries
 // its own `busy` state — double-clicks during the in-flight writeText don't
 // fire two clipboard writes / two toasts (review patch). Also feature-detects
 // navigator.clipboard.writeText and renders a disabled state with explanatory
 // note when the API is unavailable (HTTP non-localhost contexts; review patch).
-const CopyAsCurlButton = ({ command }: { command: string }) => {
+// The command is built on click, not during render: a token may be renewed or
+// edited while the row stays open, and a credential must not sit in a prop.
+const CopyAsCurlButton = ({ entry }: { entry: ApiLogEntry }) => {
   const [busy, setBusy] = React.useState(false);
   const clipboardAvailable =
     typeof navigator !== "undefined" && typeof navigator.clipboard?.writeText === "function";
@@ -687,8 +718,20 @@ const CopyAsCurlButton = ({ command }: { command: string }) => {
       onClick={async () => {
         setBusy(true);
         try {
-          await navigator.clipboard.writeText(command);
-          toast({ kind: "ok", text: "Copied curl command", ttl: 3000 });
+          // In-memory reads only: a slow await here would outlive the user
+          // activation that browsers require for writeText.
+          const creds = await curlCredentialsFor(entry);
+          await navigator.clipboard.writeText(curlCommandWith(entry, creds));
+          if (creds.kind === "missing") {
+            toast({
+              kind: "warn",
+              text: "Copied curl command without credentials",
+              sub: creds.reason,
+              ttl: 5000,
+            });
+          } else {
+            toast({ kind: "ok", text: "Copied curl command", ttl: 3000 });
+          }
         } catch (err) {
           toast({
             kind: "bad",
@@ -722,7 +765,9 @@ export const ApiInspector = ({
   const [statusFilter, setStatusFilter] = React.useState<StatusFilter>("All");
   const [expandedId, setExpandedId] = React.useState<string | null>(null);
   const [focusedRowId, setFocusedRowId] = React.useState<string | null>(null);
+  const [, refreshConnection] = React.useReducer((n: number) => n + 1, 0);
   const cfg = api.config();
+  const authKind = activeAuthKind();
   const firstEp: RouteEndpoint = (screenEndpoints && screenEndpoints[0]) || {
     method: "GET",
     path: "/",
@@ -743,6 +788,12 @@ export const ApiInspector = ({
       window.removeEventListener("api:log", onLog);
       window.removeEventListener("api:log-cleared", onLog);
     };
+  }, []);
+
+  // `cfg` and `authKind` are read during render: re-render when they change.
+  React.useEffect(() => {
+    window.addEventListener(SAVED_CONNECTIONS_CHANGED, refreshConnection);
+    return () => window.removeEventListener(SAVED_CONNECTIONS_CHANGED, refreshConnection);
   }, []);
 
   // T-6.2: if the expanded entry has been evicted from the ring buffer
@@ -956,8 +1007,8 @@ export const ApiInspector = ({
             {/* biome-ignore lint/a11y/noNoninteractiveTabindex: WCAG SC 2.1.1 / axe scrollable-region-focusable — the snippet block scrolls and MUST be keyboard-reachable; tabIndex=0 on the region is the canonical fix (Story 32.2). */}
             <div className="code" role="region" aria-label="Request snippet" tabIndex={0}>
               {snippet === "fetch"
-                ? buildFetchSnippet(cfg, { ...firstEp, path: tryPath })
-                : buildCurlSnippet(cfg, { ...firstEp, path: tryPath })}
+                ? buildFetchSnippet(cfg, { ...firstEp, path: tryPath }, authKind)
+                : buildCurlSnippet(cfg, { ...firstEp, path: tryPath }, authKind)}
             </div>
             {result && (
               <div className="try-result" data-ok={result.ok ? "1" : "0"}>
@@ -1109,7 +1160,8 @@ export const ApiInspector = ({
                       )}
                       <div className="log-row-detail-actions" data-entry-id={e.id}>
                         {(() => {
-                          const cmd = buildCurlCommand(e, api.config(), apiKeyForUrl(e.url));
+                          // Only to detect the two shapes that can't be copied.
+                          const cmd = buildCurlCommand(e, cfg);
                           if (cmd === CURL_MULTIPART) {
                             return (
                               <span className="log-row-detail-note">
@@ -1124,7 +1176,7 @@ export const ApiInspector = ({
                               </span>
                             );
                           }
-                          return <CopyAsCurlButton command={cmd} />;
+                          return <CopyAsCurlButton entry={e} />;
                         })()}
                       </div>
                     </div>
