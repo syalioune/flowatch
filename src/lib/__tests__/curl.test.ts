@@ -224,4 +224,10 @@ describe("buildCurlCommand", () => {
       buildCurlCommand(entry({ headers: { Accept: "application/json", "X-APIKey": "***" } }), cfg),
     ).not.toMatch(/apikey/i);
   });
+
+  it("emits the given Authorization value first and no -u, with quotes escaped", () => {
+    expect(buildCurlCommand(entry({}), cfg, undefined, "Bearer tok-123'x")).toBe(
+      `curl -H 'Authorization: Bearer tok-123'\\''x' \\\n  -X GET \\\n  -H 'Accept: application/json' \\\n  'http://localhost:8080/flowable-rest/service/probe'`,
+    );
+  });
 });

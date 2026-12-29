@@ -31,7 +31,7 @@ export interface OidcTokenAccessor {
 }
 
 let tokenAccessor: OidcTokenAccessor | null = null;
-let providerMounted = false;
+let mountedProviderKey: string | null = null;
 
 export function setOidcTokenAccessor(accessor: OidcTokenAccessor | null): void {
   tokenAccessor = accessor;
@@ -40,12 +40,32 @@ export function getOidcTokenAccessor(): OidcTokenAccessor | null {
   return tokenAccessor;
 }
 
-/** Set true by the OIDC provider when it mounts (page load with an OIDC active connection). */
-export function markOidcProviderMounted(): void {
-  providerMounted = true;
+/** Identity of a provider config: a mounted `<AuthProvider>` serves only this one. */
+export function oidcProviderKey(cfg: OidcProviderConfig): string {
+  return `${cfg.authority}|${cfg.client_id}`;
 }
-export function isOidcProviderMounted(): boolean {
-  return providerMounted;
+
+/** Recorded by the OIDC provider when it mounts (page load with an OIDC active connection). */
+export function markOidcProviderMounted(key: string): void {
+  mountedProviderKey = key;
+}
+/** Key of the mounted provider, or `null` when none is mounted. */
+export function getMountedOidcProviderKey(): string | null {
+  return mountedProviderKey;
+}
+
+/**
+ * The token accessor, or `null` when the mounted provider belongs to another
+ * issuer or client than the active connection: its token must not reach that
+ * connection's engine while the reload is still pending.
+ */
+export function getActiveOidcTokenAccessor(): OidcTokenAccessor | null {
+  const wanted = resolveOidcProviderConfig();
+  const stale =
+    mountedProviderKey !== null &&
+    wanted !== null &&
+    oidcProviderKey(wanted) !== mountedProviderKey;
+  return stale ? null : tokenAccessor;
 }
 
 /** Dispatched by the bridge when auth state changes (sign-in / sign-out / renew). */

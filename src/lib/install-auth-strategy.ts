@@ -25,7 +25,7 @@
  * {@link reloadIfOidcProviderMismatch}) because <AuthProvider> is render-time.
  */
 
-import { api } from "../api";
+import { type ApiLogEntry, api } from "../api";
 import {
   type AuthStrategy,
   BasicAuthStrategy,
@@ -34,8 +34,13 @@ import {
 } from "./auth-strategy";
 import type { AuthStrategyKind } from "./auth-strategy-config";
 import { OPEN_SETTINGS_AUTH } from "./nav-events";
-import { getOidcTokenAccessor, isOidcProviderMounted } from "./oidc-accessor";
-import { getActiveConnection } from "./saved-connections";
+import {
+  getActiveOidcTokenAccessor,
+  getMountedOidcProviderKey,
+  oidcProviderKey,
+  resolveOidcProviderConfig,
+} from "./oidc-accessor";
+import { getActiveConnection, type SavedConnection } from "./saved-connections";
 
 /** Open the Settings modal at the Authentication tab (Story 28.3 401 recovery). */
 const dispatchOpenSettingsAuth = (): void => {
@@ -62,6 +67,12 @@ const originOf = (url: string): string | null => {
   }
 };
 
+/** True when `url` is on the origin of the connection's saved `baseUrl`. */
+const isOnOriginOf = (conn: SavedConnection, url: string): boolean => {
+  const origin = originOf(conn.baseUrl);
+  return origin !== null && originOf(url) === origin;
+};
+
 /**
  * The active connection's API key for a request to `url` (any auth kind), or `""`
  * when `url` is not on the origin of that connection's saved `baseUrl`. The saved
@@ -70,9 +81,78 @@ const originOf = (url: string): string | null => {
  */
 export function apiKeyForUrl(url: string): string {
   const c = getActiveConnection();
-  if (!c?.apiKey) return "";
-  const origin = originOf(c.baseUrl);
-  return origin !== null && originOf(url) === origin ? c.apiKey : "";
+  return c?.apiKey && isOnOriginOf(c, url) ? c.apiKey : "";
+}
+
+/** Auth kind of the active connection; `basic` when there is none or no config. */
+export function activeAuthKind(): AuthStrategyKind {
+  return getActiveConnection()?.authStrategyConfig?.kind ?? "basic";
+}
+
+/** A new {@link AuthStrategy} for the active connection's auth kind. */
+function strategyForActiveConnection(): AuthStrategy {
+  switch (activeAuthKind()) {
+    case "bearer":
+      // Story 28.3: live token read (re-paste in Settings takes effect without
+      // re-install) + open-Settings-at-Auth-tab on 401.
+      return new BearerAuthStrategy(activeBearerToken, dispatchOpenSettingsAuth);
+    case "oidc":
+      // Story 28.4: reads the in-memory token via the bridge accessor (injected
+      // getter — keeps auth-strategy.ts React-free). The <AuthProvider> is
+      // mounted by main.tsx; switch-into-OIDC at runtime reloads (see
+      // reloadIfOidcProviderMismatch) so the provider remounts with the config.
+      return new OidcAuthStrategy(getActiveOidcTokenAccessor);
+    default:
+      return new BasicAuthStrategy(() => {
+        const c = api.config();
+        return { username: c.username, password: c.password };
+      });
+  }
+}
+
+/** Credentials for the "Copy as curl" command of one log entry. */
+export type CurlCredentials =
+  /** Use `-u` with the active config. */
+  | { kind: "basic" }
+  /** Use this real `Authorization` value. */
+  | { kind: "authorization"; value: string }
+  /** Nothing usable: emit a placeholder of `scheme` and show `reason`. */
+  | { kind: "missing"; scheme: "basic" | "bearer"; reason: string };
+
+/**
+ * Resolve the credentials to replay `entry` with, as of now (Story 40.13). Call it
+ * on the user's click. It reads the active connection, not `api.getAuthStrategy()`,
+ * which `pingForConn` swaps for Basic while a connection test runs. It never renews
+ * a token or runs the 401 recovery. A token goes only to its own engine's origin.
+ */
+export async function curlCredentialsFor(entry: ApiLogEntry): Promise<CurlCredentials> {
+  const conn = getActiveConnection();
+  const strategy = strategyForActiveConnection();
+  if (!conn || strategy.kind === "basic") return { kind: "basic" };
+  if (/^basic\b/i.test(entry.headers?.Authorization ?? "")) {
+    return {
+      kind: "missing",
+      scheme: "basic",
+      reason: "This call was sent with other credentials (connection test or another connection).",
+    };
+  }
+  if (!isOnOriginOf(conn, entry.url)) {
+    return {
+      kind: "missing",
+      scheme: "bearer",
+      reason: "This call went to another host than the active connection.",
+    };
+  }
+  const value = await strategy.authorizationHeader();
+  if (value !== null) return { kind: "authorization", value };
+  return {
+    kind: "missing",
+    scheme: "bearer",
+    reason:
+      strategy.kind === "oidc"
+        ? "Not signed in, or the session has expired."
+        : "No Bearer token is set on the active connection.",
+  };
 }
 
 /**
@@ -81,29 +161,7 @@ export function apiKeyForUrl(url: string): string {
  * no active connection / no config.
  */
 export function installStrategyForActiveConnection(): void {
-  const conn = getActiveConnection();
-  const kind: AuthStrategyKind = conn?.authStrategyConfig?.kind ?? "basic";
-  let strategy: AuthStrategy;
-  switch (kind) {
-    case "bearer":
-      // Story 28.3: live token read (re-paste in Settings takes effect without
-      // re-install) + open-Settings-at-Auth-tab on 401.
-      strategy = new BearerAuthStrategy(activeBearerToken, dispatchOpenSettingsAuth);
-      break;
-    case "oidc":
-      // Story 28.4: reads the in-memory token via the bridge accessor (injected
-      // getter — keeps auth-strategy.ts React-free). The <AuthProvider> is
-      // mounted by main.tsx; switch-into-OIDC at runtime reloads (see
-      // reloadIfOidcProviderMismatch) so the provider remounts with the config.
-      strategy = new OidcAuthStrategy(getOidcTokenAccessor);
-      break;
-    default:
-      strategy = new BasicAuthStrategy(() => {
-        const c = api.config();
-        return { username: c.username, password: c.password };
-      });
-  }
-  api.setAuthStrategy(strategy);
+  api.setAuthStrategy(strategyForActiveConnection());
   // The API-key header is orthogonal to the strategy: installed for every kind.
   api.setApiKeyProvider(apiKeyForUrl);
 }
@@ -112,9 +170,10 @@ export function installStrategyForActiveConnection(): void {
  * Story 28.4: `<AuthProvider>` is configured at root render (main.tsx) from the
  * active OIDC connection. Switching INTO OIDC at runtime (Auth-tab Save / Topbar
  * quick-switch) needs the provider with the new config, and switching OUT needs
- * it torn down. Because the provider config is render-time, the simplest correct
- * behaviour is a guarded `window.location.reload()` when the desired provider
- * state (active kind === "oidc") differs from what mounted at page load.
+ * it torn down, and a change of issuer or client ID needs a new one. Because the
+ * provider config is render-time, the simplest correct behaviour is a guarded
+ * `window.location.reload()` when the desired provider (none, or this issuer and
+ * client) differs from what mounted at page load.
  *
  * Called from the connection-switch + Auth-tab-Save paths (NOT app mount — at
  * mount the desired state always matches what main.tsx already mounted, so this
@@ -125,9 +184,9 @@ export function installStrategyForActiveConnection(): void {
 export const REOPEN_SETTINGS_AFTER_RELOAD_KEY = "flowatch.reopen-settings-after-reload";
 
 export function reloadIfOidcProviderMismatch(): void {
-  const conn = getActiveConnection();
-  const wantOidc = conn?.authStrategyConfig?.kind === "oidc";
-  if (wantOidc === isOidcProviderMounted()) return;
+  const wanted = resolveOidcProviderConfig();
+  const wantOidc = wanted !== null;
+  if ((wanted && oidcProviderKey(wanted)) === getMountedOidcProviderKey()) return;
   try {
     // When switching INTO OIDC the operator needs to sign in immediately after
     // the provider mounts — persist a flag so app.tsx re-opens Settings
