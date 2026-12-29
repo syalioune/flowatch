@@ -3,7 +3,7 @@
 /**
  * Shared shell of the advanced-filter area above a list table:
  *
- *   [Filters (N)]  chip chip chip …                      1 234 results
+ *   [Filters (N)]  Status: [A][B][C]  chip chip …        1 234 results
  *   ─────────────────────────────────────────────────────────────────
  *   quick filters (most-used)                     ← collapsible body
  *   ▸ Advanced filters                            ← nested disclosure
@@ -20,6 +20,7 @@ import { Icon } from "../../components";
 import type { FilterChip } from "../../lib/filters/active-filters";
 import type { FilterIssue } from "../../lib/filters/query-builders";
 import { ActiveFilterChips } from "./ActiveFilterChips";
+import { type StatusOption, StatusSwitch } from "./StatusSwitch";
 
 const ANNOUNCE_DELAY_MS = 1000;
 
@@ -36,6 +37,17 @@ function useSettledText(text: string): string {
   }, [text]);
   return settled;
 }
+
+const IssueList: React.FC<{ issues: FilterIssue[]; testId: string }> = ({ issues, testId }) => (
+  <div className="adv-issues" data-testid={testId}>
+    <b>These filters cannot be executed by the engine:</b>
+    <ul>
+      {issues.map((i) => (
+        <li key={`${i.field}-${i.message}`}>{i.message}</li>
+      ))}
+    </ul>
+  </div>
+);
 
 export interface AdvancedFilterPanelProps {
   idPrefix: string;
@@ -58,13 +70,15 @@ export interface AdvancedFilterPanelProps {
   variables: React.ReactNode;
   /** Optional note (e.g. detected engine version). */
   note?: React.ReactNode | undefined;
-  /**
-   * The applied status when it is the DEFAULT (so no removable status chip
-   * exists). Rendered as a muted, always-visible chip so the operator can see
-   * the list is already narrowed (e.g. to running instances) without opening
-   * the panel; clicking it opens the filters. `hint` says what else exists.
-   */
-  defaultStatus?: { label: string; hint: string } | undefined;
+  /** The one-click status control: applies at once, without Apply. */
+  status: {
+    /** The applied status. */
+    value: string;
+    options: readonly StatusOption[];
+    /** Why the APPLIED filters cannot run with that status; empty when they can. */
+    issuesFor: (value: string) => FilterIssue[];
+    onSwitch: (value: string) => void;
+  };
 }
 
 export const AdvancedFilterPanel: React.FC<AdvancedFilterPanelProps> = ({
@@ -85,7 +99,7 @@ export const AdvancedFilterPanel: React.FC<AdvancedFilterPanelProps> = ({
   advanced,
   variables,
   note,
-  defaultStatus,
+  status,
 }) => {
   const bodyId = `${idPrefix}-filters-body`;
   const advId = `${idPrefix}-filters-advanced`;
@@ -95,6 +109,20 @@ export const AdvancedFilterPanel: React.FC<AdvancedFilterPanelProps> = ({
   const announced = useSettledText(
     open ? issues.map((i) => i.message.replace(/\.$/, "")).join(". ") : "",
   );
+  const count = `${total?.toLocaleString()} ${total === 1 ? "result" : "results"}`;
+  const announcedCount = useSettledText(loading || total === null ? "" : count);
+  // Only WHICH option was refused is remembered: its reasons follow the filters.
+  const [refused, setRefused] = React.useState<string | null>(null);
+  const blocked = Object.fromEntries(
+    status.options.map((o) => [o.value, o.value === status.value ? [] : status.issuesFor(o.value)]),
+  );
+  const refusedIssues = refused === null ? [] : (blocked[refused] ?? []);
+  if (refused !== null && refusedIssues.length === 0) setRefused(null);
+  const selectStatus = (value: string) => {
+    const refuse = (blocked[value]?.length ?? 0) > 0;
+    setRefused(refuse ? value : null);
+    if (!refuse) status.onSwitch(value);
+  };
   return (
     <section className="adv-filters" aria-label="Filters" data-testid={`${idPrefix}-filters`}>
       <div className="adv-filters-bar">
@@ -116,21 +144,15 @@ export const AdvancedFilterPanel: React.FC<AdvancedFilterPanelProps> = ({
             </span>
           )}
         </button>
-        {defaultStatus && !chips.some((c) => c.key === "status") && (
-          <button
-            type="button"
-            className="adv-status-default"
-            onClick={() => onOpenChange(true)}
-            title={defaultStatus.hint}
-            aria-label={`Status: ${defaultStatus.label} (default). ${defaultStatus.hint} Open the filters to change it.`}
-            data-testid="status-default-chip"
-          >
-            <span>Status:</span>
-            <span className="adv-chip-val">{defaultStatus.label}</span>
-          </button>
-        )}
+        <StatusSwitch
+          idPrefix={idPrefix}
+          value={status.value}
+          options={status.options}
+          blocked={blocked}
+          onSelect={selectStatus}
+        />
         <ActiveFilterChips chips={chips} onRemove={onRemoveChip} disabled={loading} />
-        <span className="adv-count" aria-live="polite" data-testid="filters-result-count">
+        <span className="adv-count" data-testid="filters-result-count">
           {loading || total === null ? (
             "Loading…"
           ) : (
@@ -139,6 +161,13 @@ export const AdvancedFilterPanel: React.FC<AdvancedFilterPanelProps> = ({
             </>
           )}
         </span>
+        {/* Mounted empty: a live region that appears with its text is not announced. */}
+        <span className="sr-only" role="status" data-testid="filters-count-announcer">
+          {announcedCount}
+        </span>
+      </div>
+      <div className="adv-refused" role="status" data-testid="status-refused">
+        {refusedIssues.length > 0 && <IssueList issues={refusedIssues} testId="status-issues" />}
       </div>
       {open && (
         <form
@@ -168,16 +197,7 @@ export const AdvancedFilterPanel: React.FC<AdvancedFilterPanelProps> = ({
             </div>
           )}
           {variables}
-          {issues.length > 0 && (
-            <div className="adv-issues" data-testid="filter-issues">
-              <b>These filters cannot be executed by the engine:</b>
-              <ul>
-                {issues.map((i) => (
-                  <li key={`${i.field}-${i.message}`}>{i.message}</li>
-                ))}
-              </ul>
-            </div>
-          )}
+          {issues.length > 0 && <IssueList issues={issues} testId="filter-issues" />}
           <div className="sr-only" role="status" data-testid="filter-issues-announcer">
             {announced}
           </div>

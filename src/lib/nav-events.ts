@@ -42,6 +42,18 @@ export const NAV_INVALIDATE_COUNTS = "nav:invalidate-counts" as const;
 export const SAVED_CONNECTIONS_CHANGED = "saved-connections:changed" as const;
 
 /**
+ * A saved connection now points at another target: its URL, service path, API
+ * key or credentials changed. Detail: `{ id }` of the connection. Dispatched by
+ * `updateConnection` before {@link SAVED_CONNECTIONS_CHANGED}.
+ *
+ * Listeners: `filter-store.ts` drops the filters of that connection, then
+ * `src/app.tsx` sends an open list back to page 1 when it is the active one.
+ *
+ * Origin: Story 40.14.
+ */
+export const CONNECTION_TARGET_CHANGED = "saved-connections:target-changed" as const;
+
+/**
  * Open the Settings modal on the Connection tab.
  *
  * Dispatched by {@link BearerAuthStrategy}'s `onUnauthorized` (Story 28.3) when

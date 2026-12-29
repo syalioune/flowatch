@@ -2,6 +2,7 @@
 
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import ReactDOM from "react-dom/client";
+import { onRouterLoad } from "./lib/filters/list-loader";
 import { installStrategyForActiveConnection } from "./lib/install-auth-strategy";
 import { resolveOidcProviderConfig } from "./lib/oidc-accessor";
 import { loadConnections, setActiveConnection } from "./lib/saved-connections";
@@ -39,6 +40,8 @@ import "@bpmn-io/form-js-viewer/dist/assets/form-js-base.css";
 import "@bpmn-io/form-js-viewer/dist/assets/form-js.css";
 
 const router = createRouter({ routeTree });
+// Restarts or aborts a list query that is still running (see list-loader.ts).
+router.subscribe("onBeforeLoad", ({ toLocation }) => onRouterLoad(toLocation));
 
 declare module "@tanstack/react-router" {
   interface Register {

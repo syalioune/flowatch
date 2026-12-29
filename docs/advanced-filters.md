@@ -22,26 +22,37 @@ header, tenant handling and the API Inspector apply unchanged.
 | [src/lib/filters/engine-capabilities.ts](../src/lib/filters/engine-capabilities.ts) | Engine version → feature flags (cached per base URL via `/management/engine`) |
 | [src/lib/filters/filter-store.ts](../src/lib/filters/filter-store.ts) | In-memory draft/applied filter sessions, keyed by connection + tenant + screen |
 | [src/lib/filters/list-search.ts](../src/lib/filters/list-search.ts) | URL search schema for `page` / `size` / `sort` / `order` + remembered list view |
-| [src/components/filters/](../src/components/filters/) | Reusable panel, field, range, chip, variable builder, definition selector, pager |
+| [src/lib/filters/list-loader.ts](../src/lib/filters/list-loader.ts) | Runs the list loaders: restarts a query that is reloaded, aborts it when the page is left, ties results to their connection |
+| [src/components/filters/](../src/components/filters/) | Reusable panel, status control, field, range, chip, variable builder, definition selector, pager |
 
 ## Behaviour
 
 - **Draft vs. applied.** Typing edits a draft only; nothing is requested until **Apply** (or
-  Enter inside the panel). **Reset** clears draft + applied. Applying or removing a chip resets to page 1.
-- **Superseded list loads are aborted.** The TanStack loader's `AbortSignal` is forwarded to the list
-  `POST /query/*` call and, on `/instances`, to the per-row activity calls. It does not reach the
-  engine version check (`GET /management/engine`). The definition selector does not abort its requests
-  either: it ignores stale results.
+  Enter inside the panel). **Reset** clears draft + applied. Applying, removing a chip or switching
+  the status goes back to page 1.
+- **Status control.** The filter bar switches between Running / Completed / All (Tasks: Open /
+  Completed / All) in one click, without Apply. Only the status changes: the other applied filters
+  are kept, and other unapplied edits stay pending. A sort the new status does not support is reset to
+  the default, with a message. A status the applied filters cannot run with is
+  blocked: choosing it sends nothing and shows the reason. Active and Suspended are in the panel's
+  Status list only, and appear as a chip.
+- **The last reload wins.** When a list is reloaded while it is still loading, the running query is
+  cancelled and a new one is sent with the latest filters, sorting and connection. Leaving the page
+  cancels the query. The cancellation covers the list `POST /query/*` call and, on `/instances`, the
+  per-row activity calls. It does not reach the engine version check (`GET /management/engine`). The
+  definition selector does not abort its requests either: it ignores stale results.
+- **Connection switch.** The list is queried again on the new connection. Rows and errors of the
+  previous connection are hidden as soon as the connection changes.
 - **Nothing is dropped silently.** If a filter cannot be expressed for the connected engine
   or the selected endpoint, the builder returns an issue. Apply is disabled, the issue list
   is shown, and the loader refuses to send a request (`FilterValidationError`).
-- **Disabled controls.** A text field the target endpoint or engine version does not support is
-  disabled with the reason. A value typed before the status changed stays in the disabled field and
-  still blocks Apply, until **Reset** or a status change back (example: type Candidate user on open
-  tasks, then select Status = Completed). If the value was already applied, removing its chip clears
-  it too. Task ID on open tasks also depends on the engine version: it is disabled while the version
-  check is pending, after it fails, and on engines that do not support it. Two controls are disabled only while empty: the instance
-  End date range and the Assignee field locked by the "Mine" / "Unassigned" quick filter.
+- **Disabled controls.** An empty text field the target endpoint or engine version does not support is
+  disabled with the reason. If it holds a value (example: type Candidate user on open tasks, then
+  select Status = Completed), it stays editable, shows the reason, is marked invalid and blocks Apply
+  until the value is cleared. It is disabled once it is empty and has lost focus. Task ID on open
+  tasks also depends on the engine version: it is unsupported while the version check is pending,
+  after it fails, and on engines that do not support it. The instance End date range and the Assignee
+  field locked by the "Mine" / "Unassigned" quick filter are disabled only while empty too.
   Variable operators the endpoint does not support, the task variable scope on process queries and
   unsupported sort keys are disabled options. Operators that do not fit the value type are not listed.
 - **Variables.** Each row has scope (process / task), name, operator, type and value. Rows are
@@ -63,9 +74,10 @@ header, tenant handling and the API Inspector apply unchanged.
   and `<` the next day. `notEquals` excludes only that timestamp, not the whole day.
 - **Unassigned.** While the applied Tasks status is Completed or All, the "Unassigned" quick
   filter is disabled with a reason. A link that already carries `?assignee=unassigned` shows the
-  blocking issue instead.
+  blocking issue instead. The other way round, while "Unassigned" is active the status control blocks
+  Completed and All.
 - **Version check failure.** If `/management/engine` cannot be read (network, 401/403, 5xx) or returns no usable version,
-  version-dependent filters stay disabled and the message reports that the version could not be
+  version-dependent filters stay unsupported (see "Disabled controls") and the message reports that the version could not be
   checked, with the underlying error. It does not claim a minimum version. The next list load
   retries and updates the filter panel too.
 - **Tenant.** An explicit Tenant ID filter wins. Otherwise the connection's tenant is sent;
@@ -74,9 +86,11 @@ header, tenant handling and the API Inspector apply unchanged.
   view (detail → back restores them). **Filter values (including variable values) are kept
   only in memory.** They are never written to the URL, browser history, `localStorage` or
   `sessionStorage`. Filters are kept separately per saved connection and tenant: switching either
-  shows that context's own filters, and switching back restores the previous ones. Editing a
-  connection's URL or credentials does not clear its filters. Use **Reset** first if the values
-  must not be sent to the new target. A full page reload starts with empty filters.
+  shows that context's own filters, and switching back restores the previous ones. Changing a
+  connection's URL, service path, API key or credentials discards its filters, for all its tenants,
+  so the values are not sent to the new target. For the active connection the change applies at once,
+  like a connection switch, and an open list goes back to page 1. Changing only its label, tenant or DMN / CMMN / App
+  path keeps them. A full page reload starts with empty filters.
 
 ## Compatibility matrix (verified against Flowable REST sources)
 

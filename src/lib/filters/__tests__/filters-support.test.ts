@@ -7,12 +7,16 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { api } from "../../../api";
+import { addConnection, setActiveConnection, updateConnection } from "../../saved-connections";
 import { instanceChips, removeFilterChip, taskChips } from "../active-filters";
 import { capabilitiesFor, parseEngineVersion, versionAtLeast } from "../engine-capabilities";
 import {
   clearFilterSessions,
   clearListViews,
   getFilterSession,
+  getListView,
+  setListView,
+  subscribeFilterSessions,
   updateFilterSession,
 } from "../filter-store";
 import { resolveListView } from "../list-search";
@@ -83,7 +87,7 @@ describe("variable operators / coercion", () => {
 });
 
 describe("active filter chips", () => {
-  it("lists only non-default filters, incl. variables", () => {
+  it("lists only non-default filters, incl. variables; the bar shows Completed itself", () => {
     const f = {
       ...emptyInstanceFilters(),
       businessKey: "BK",
@@ -108,7 +112,15 @@ describe("active filter chips", () => {
       ],
     };
     const chips = instanceChips(f);
-    expect(chips.map((c) => c.key)).toEqual(["status", "businessKey", "variables.a"]);
+    expect(chips.map((c) => c.key)).toEqual(["businessKey", "variables.a"]);
+    for (const status of ["active", "suspended"] as const) {
+      expect(instanceChips({ ...emptyInstanceFilters(), status })).toHaveLength(1);
+      expect(taskChips({ ...emptyTaskFilters(), status })).toHaveLength(1);
+    }
+    expect(instanceChips({ ...emptyInstanceFilters(), status: "all" })).toEqual([]);
+    for (const status of ["completed", "all"] as const) {
+      expect(taskChips({ ...emptyTaskFilters(), status })).toEqual([]);
+    }
     expect(instanceChips(emptyInstanceFilters())).toEqual([]);
     expect(taskChips(emptyTaskFilters())).toEqual([]);
   });
@@ -157,6 +169,60 @@ describe("filter store", () => {
     expect(getFilterSession("instances", emptyInstanceFilters).applied.businessKey).toBe("");
     api.setConfig({ tenantId: "" });
     expect(getFilterSession("instances", emptyInstanceFilters).applied.businessKey).toBe("BK");
+  });
+
+  it("a new connection target drops that connection's sessions and views only", () => {
+    const conn = (label: string) =>
+      addConnection({
+        label,
+        baseUrl: `http://${label}`,
+        username: "u",
+        password: "p",
+        tenantId: "",
+      });
+    const [a, b] = [conn("drop-a"), conn("drop-b")];
+    const fill = () => {
+      updateFilterSession("instances", emptyInstanceFilters, (s) => ({
+        ...s,
+        applied: { ...s.applied, businessKey: "BK" },
+      }));
+      updateFilterSession("tasks", emptyTaskFilters, (s) => ({
+        ...s,
+        draft: { ...s.draft, name: "T" },
+      }));
+      setListView("instances", { page: 3, size: 50, sort: "", order: "desc" });
+    };
+    const kept = () => [
+      getFilterSession("instances", emptyInstanceFilters).applied.businessKey,
+      getFilterSession("tasks", emptyTaskFilters).draft.name,
+      getListView("instances")?.page,
+    ];
+    for (const c of [a, b]) {
+      setActiveConnection(c.id);
+      for (const tenantId of ["", "acme"]) {
+        api.setConfig({ tenantId });
+        fill();
+      }
+    }
+    updateConnection(a.id, { label: "drop-a2", tenantId: "t" });
+    setActiveConnection(a.id);
+    api.setConfig({ tenantId: "acme" });
+    expect(kept()).toEqual(["BK", "T", 3]);
+
+    let emitted = 0;
+    const unsubscribe = subscribeFilterSessions(() => emitted++);
+    updateConnection(a.id, { baseUrl: "http://elsewhere" });
+    unsubscribe();
+    expect(emitted).toBeGreaterThan(0);
+    for (const tenantId of ["", "acme"]) {
+      api.setConfig({ tenantId });
+      expect(kept()).toEqual(["", "", undefined]);
+    }
+    setActiveConnection(b.id);
+    for (const tenantId of ["", "acme"]) {
+      api.setConfig({ tenantId });
+      expect(kept()).toEqual(["BK", "T", 3]);
+    }
   });
 
   it("never writes filter values to storage or the URL", () => {

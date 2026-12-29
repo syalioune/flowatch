@@ -10,7 +10,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../api";
-import { SAVED_CONNECTIONS_CHANGED } from "../nav-events";
+import { CONNECTION_TARGET_CHANGED, SAVED_CONNECTIONS_CHANGED } from "../nav-events";
 import {
   addConnection,
   deleteConnection,
@@ -484,5 +484,94 @@ describe("setActiveConnection — propagates prefixes into cfg (Story 34.1)", ()
     expect(api.config().dmnPath).toBe("/custom-dmn");
     setActiveConnection(plain.id);
     expect(api.config().dmnPath).toBeUndefined();
+  });
+});
+
+describe("updateConnection — CONNECTION_TARGET_CHANGED (Story 40.14)", () => {
+  type Patch = Parameters<typeof updateConnection>[1];
+  const basic = (username: string, password: string): Patch => ({
+    username,
+    password,
+    authStrategyConfig: { kind: "basic", config: { username, password } },
+  });
+  const bearer = (token: string): Patch => ({
+    username: undefined,
+    password: undefined,
+    authStrategyConfig: { kind: "bearer", config: { token } },
+  });
+  /** Event names dispatched by `patch`, in order, with the id of the target event. */
+  const eventsOf = (id: string, patch: Patch) => {
+    const seen: string[] = [];
+    const onTarget = (e: Event) => seen.push(`target ${(e as CustomEvent).detail.id}`);
+    const onChange = () => seen.push("changed");
+    window.addEventListener(CONNECTION_TARGET_CHANGED, onTarget);
+    window.addEventListener(SAVED_CONNECTIONS_CHANGED, onChange);
+    updateConnection(id, patch);
+    window.removeEventListener(CONNECTION_TARGET_CHANGED, onTarget);
+    window.removeEventListener(SAVED_CONNECTIONS_CHANGED, onChange);
+    return seen;
+  };
+  // The seeded default connection: Basic, without authStrategyConfig.
+  const seeded = () => loadConnections().connections[0]?.id as string;
+
+  it.each<[string, Patch]>([
+    ["URL", { baseUrl: "http://other/service" }],
+    ["service path", { servicePath: "/other-service" }],
+    ["username", basic("bob", DEFAULTS.password)],
+    ["password", basic(DEFAULTS.username, "changed")],
+    ["API key", { apiKey: "k" }],
+    ["auth kind", bearer("t")],
+  ])("fires before the generic event for a new %s", (_, patch) => {
+    const id = seeded();
+    expect(eventsOf(id, patch)).toEqual([`target ${id}`, "changed"]);
+  });
+
+  it.each<[string, Patch]>([
+    ["label", { label: "Renamed" }],
+    ["tenant", { tenantId: "acme" }],
+    ["a trailing slash in the URL", { baseUrl: `${DEFAULTS.baseUrl}/` }],
+    ["a service path that the URL already ends with", { servicePath: "/service" }],
+    ["sub-app paths", { dmnPath: "/dmn", cmmnPath: "/cmmn", appPath: "/app" }],
+    [
+      "label from the Edit modal, which adds the same Basic config",
+      { label: "Renamed", ...basic(DEFAULTS.username, DEFAULTS.password) },
+    ],
+    ["cleared optional fields that were already empty", { servicePath: undefined, apiKey: "" }],
+  ])("does not fire for %s", (_, patch) => {
+    expect(eventsOf(seeded(), patch)).toEqual(["changed"]);
+  });
+
+  it("applies a new target of the active connection at once, and only of that one", () => {
+    const id = seeded();
+    setActiveConnection(id);
+    updateConnection(id, { baseUrl: "http://edited/service/", ...basic("bob", "pw") });
+    expect(api.config()).toMatchObject({
+      baseUrl: "http://edited/service",
+      username: "bob",
+      password: "pw",
+    });
+    const other = addConnection({
+      label: "Other",
+      baseUrl: "http://other/service",
+      tenantId: "",
+    });
+    updateConnection(other.id, { baseUrl: "http://other2/service" });
+    expect(api.config().baseUrl).toBe("http://edited/service");
+  });
+
+  it("compares Bearer and OIDC settings by value", () => {
+    const id = seeded();
+    updateConnection(id, bearer("one"));
+    expect(eventsOf(id, bearer("one"))).toEqual(["changed"]);
+    expect(eventsOf(id, bearer("two"))).toHaveLength(2);
+    const oidc = (clientId: string): Patch => ({
+      authStrategyConfig: {
+        kind: "oidc",
+        config: { issuer: "https://idp.test", clientId, scopes: ["openid"] },
+      },
+    });
+    expect(eventsOf(id, oidc("a"))).toHaveLength(2);
+    expect(eventsOf(id, oidc("a"))).toEqual(["changed"]);
+    expect(eventsOf(id, oidc("b"))).toHaveLength(2);
   });
 });

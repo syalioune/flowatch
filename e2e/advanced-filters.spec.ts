@@ -241,6 +241,142 @@ test.describe("advanced server-side filters", () => {
     }
   });
 
+  // Story 40.14: the status control of the filter bar applies without Apply.
+  test("instances: the status control switches the endpoint and keeps the filters", async ({
+    page,
+  }) => {
+    const queries: Request[] = [];
+    page.on("request", (r) => {
+      if (r.method() === "POST" && r.url().includes("/query/")) queries.push(r);
+    });
+    await page.goto("/instances");
+    await page.getByTestId("filters-toggle").click();
+    await page.getByTestId("filter-businessKey").fill(a.businessKey);
+    await page.getByTestId("filter-businessKey").press("Enter");
+    await expect(page.locator("tbody tr")).toHaveCount(1);
+    // An edit that is not applied must survive the switch, and not be sent.
+    await page.getByTestId("filter-processInstanceId").fill("not-applied");
+
+    queries.length = 0;
+    await page.getByTestId("status-switch-completed").click();
+    await expect(page.getByTestId("filters-result-count")).toHaveText("0 results");
+    expect(queries.map((r) => new URL(r.url()).pathname.split("/query/")[1])).toEqual([
+      "historic-process-instances",
+    ]);
+    expect(queryBody(queries[0] as Request)).toMatchObject({
+      finished: true,
+      start: 0,
+      processBusinessKey: a.businessKey,
+    });
+    expect(queryBody(queries[0] as Request)).not.toHaveProperty("processInstanceId");
+    await expect(page.getByTestId("filter-processInstanceId")).toHaveValue("not-applied");
+    await expect(page.getByText(/Unapplied changes/)).toBeVisible();
+    await expect(page.getByTestId("status-switch-completed")).toBeFocused();
+    await expect(page.getByTestId("filters-count-announcer")).toHaveText("0 results");
+
+    queries.length = 0;
+    await page.getByTestId("status-switch-running").click();
+    await expect(page.locator(`tr[data-instance-id="${a.id}"]`)).toBeVisible();
+    expect(queries.map((r) => new URL(r.url()).pathname.split("/query/")[1])).toEqual([
+      "process-instances",
+    ]);
+  });
+
+  test("instances: an unchanged count is announced again after a switch", async ({ page }) => {
+    await page.goto("/instances");
+    await page.getByTestId("filters-toggle").click();
+    await page.getByTestId("filter-businessKey").fill(a.businessKey);
+    await page.getByTestId("filter-businessKey").press("Enter");
+    const announcer = page.getByTestId("filters-count-announcer");
+    await expect(announcer).toHaveText("1 result");
+    await announcer.evaluate((el) => {
+      const seen: string[] = [];
+      (window as unknown as { seen: string[] }).seen = seen;
+      new MutationObserver(() => seen.push(el.textContent ?? "")).observe(el, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+    });
+    await page.getByTestId("status-switch-all").click();
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { seen: string[] }).seen))
+      .toEqual(["", "1 result"]);
+  });
+
+  test("tasks: the status control works with the keyboard and keeps the focus", async ({
+    page,
+  }) => {
+    const queries: Request[] = [];
+    page.on("request", (r) => {
+      if (r.method() === "POST" && r.url().includes("/query/")) queries.push(r);
+    });
+    const sent = () => queries.map((r) => new URL(r.url()).pathname.split("/query/")[1]);
+    await page.goto("/tasks");
+    await page.getByTestId("filters-toggle").click();
+    await page.getByTestId("filter-businessKey").fill(a.businessKey);
+    await page.getByTestId("filter-businessKey").press("Enter");
+    await expect(page.getByTestId("filters-result-count")).toHaveText("1 result");
+
+    queries.length = 0;
+    await page.getByTestId("status-switch-open").focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByTestId("filters-result-count")).toHaveText("0 results");
+    expect(sent()).toEqual(["historic-task-instances"]);
+    expect(queryBody(queries[0] as Request)).toMatchObject({
+      finished: true,
+      start: 0,
+      processBusinessKey: a.businessKey,
+    });
+    await expect(page.getByTestId("status-switch-completed")).toBeFocused();
+    await expect(page.getByTestId("status-switch-completed")).toBeChecked();
+
+    queries.length = 0;
+    await page.keyboard.press("ArrowLeft");
+    await expect(page.getByTestId("filters-result-count")).toHaveText("1 result");
+    expect(sent()).toEqual(["tasks"]);
+    await expect(page.getByTestId("status-switch-open")).toBeFocused();
+  });
+
+  test("tasks: a blocked status looks blocked, sends nothing and says why", async ({ page }) => {
+    await page.goto("/tasks?assignee=unassigned");
+    await expect(page.getByTestId("filters-result-count")).toContainText(/\d+ results?/);
+    const completed = page.getByTestId("status-switch-completed");
+    await expect(completed).toHaveCSS("opacity", "0.5");
+    await expect(completed).toHaveCSS("cursor", "not-allowed");
+    await expect(page.getByTestId("status-switch-open")).toHaveCSS("opacity", "1");
+    const sent: string[] = [];
+    page.on("request", (r) => {
+      if (r.url().includes("/query/")) sent.push(r.url());
+    });
+    await page.getByTestId("status-switch-open").focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(completed).toBeFocused();
+    await expect(page.getByTestId("status-switch-open")).toBeChecked();
+    await expect(page.getByTestId("status-issues")).toContainText(/Unassigned/i);
+    await page.waitForTimeout(500);
+    expect(sent).toEqual([]);
+  });
+
+  test("tasks: a value the status does not support can be cleared", async ({ page }) => {
+    await page.goto("/tasks");
+    await page.getByTestId("filters-toggle").click();
+    await page.getByTestId("advanced-toggle").click();
+    const field = page.getByTestId("filter-candidateUser");
+    await field.fill("kermit");
+    await page.getByTestId("filter-status").selectOption("completed");
+    await expect(field).toBeEnabled();
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByTestId("filters-apply")).toBeDisabled();
+    await field.focus();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.press("Delete");
+    await expect(field).toBeFocused();
+    await expect(page.getByTestId("filters-apply")).toBeEnabled();
+    await page.keyboard.press("Tab");
+    await expect(field).toBeDisabled();
+  });
+
   test("pagination is server-side (start/size in the query body)", async ({ page }) => {
     await page.goto("/instances?size=25");
     const req = waitForQuery(page, "/query/process-instances");

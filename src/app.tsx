@@ -19,12 +19,14 @@ import {
 } from "./lib/install-auth-strategy";
 import { KeyboardCheatsheetModal } from "./lib/keyboard-cheatsheet-modal";
 import {
+  CONNECTION_TARGET_CHANGED,
   NAV_INVALIDATE_COUNTS,
   OPEN_SETTINGS_AUTH,
   SAVED_CONNECTIONS_CHANGED,
 } from "./lib/nav-events";
 import { OIDC_AUTH_CHANGED } from "./lib/oidc-accessor";
 import { useRouteMeta } from "./lib/route-meta";
+import { getActiveConnection } from "./lib/saved-connections";
 import { listShortcutsByCategory } from "./lib/shortcuts";
 import "./lib/window-events";
 import {
@@ -237,6 +239,21 @@ function App() {
     window.addEventListener("conn:config-changed", handler);
     return () => window.removeEventListener("conn:config-changed", handler);
   }, [probe, refetchTenants, router]);
+
+  // Story 40.14: editing the active connection's URL or credentials drops its
+  // list filters (filter-store.ts), so an open list goes back to page 1. The
+  // reload itself follows from "conn:config-changed": the edit is applied at once.
+  React.useEffect(() => {
+    const handler = (e: Event): void => {
+      const { id } = (e as CustomEvent<{ id: string }>).detail;
+      const { pathname, search } = router.latestLocation;
+      const onList = /^\/(instances|tasks)\/?$/.test(pathname);
+      if (id !== getActiveConnection()?.id || !onList || !("page" in search)) return;
+      void router.navigate({ to: ".", search: (prev) => ({ ...prev, page: 1 }), replace: true });
+    };
+    window.addEventListener(CONNECTION_TARGET_CHANGED, handler);
+    return () => window.removeEventListener(CONNECTION_TARGET_CHANGED, handler);
+  }, [router]);
 
   // Sidebar count fetch — wrapped in a stable callback so the tenant-change
   // effect AND the `nav:invalidate-counts` window listener both call it.

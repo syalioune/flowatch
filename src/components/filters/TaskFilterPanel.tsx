@@ -10,7 +10,7 @@
 
 import type React from "react";
 import { api } from "../../api";
-import { taskChips, taskStatusLabel } from "../../lib/filters/active-filters";
+import { taskChips } from "../../lib/filters/active-filters";
 import type { EngineCapabilities } from "../../lib/filters/engine-capabilities";
 import {
   buildAnyTaskQuery,
@@ -36,6 +36,13 @@ export const TASK_STATUS_OPTIONS: { value: TaskStatus; label: string }[] = [
   { value: "suspended", label: "Suspended" },
   { value: "completed", label: "Completed (history)" },
   { value: "all", label: "All incl. completed (history)" },
+];
+
+/** One-click statuses of the filter bar; the panel's select offers the rest. */
+const BAR_STATUSES: { value: TaskStatus; label: string }[] = [
+  { value: "open", label: "Open" },
+  { value: "completed", label: "Completed" },
+  { value: "all", label: "All" },
 ];
 
 export function taskDraftIssues(
@@ -201,9 +208,12 @@ export const TaskFilterPanel: React.FC<TaskFilterPanelProps> = ({
       advancedOpen={f.advancedOpen}
       onAdvancedOpenChange={f.setAdvancedOpen}
       chips={f.chips}
-      defaultStatus={{
-        label: taskStatusLabel(f.applied.status),
-        hint: 'Open lists unfinished tasks only. Choose "Completed" or "All" to see finished ones.',
+      status={{
+        value: f.applied.status,
+        options: BAR_STATUSES,
+        issuesFor: (s) =>
+          taskDraftIssues({ ...f.applied, status: s as TaskStatus }, caps, assigneeMode, username),
+        onSwitch: (s) => f.switchStatus(s as TaskStatus),
       }}
       onRemoveChip={f.removeChip}
       total={total}
