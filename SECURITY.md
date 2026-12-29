@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-Flowatch is under active beta development until v1.0.0; security fixes target the latest release branch.
+Flowatch is stable since v1.0.0. Security fixes target the latest stable release.
 
 ## Reporting a Vulnerability
 

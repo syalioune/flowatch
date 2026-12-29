@@ -344,7 +344,7 @@ node scripts/release/preview-fast.mjs --range v0.0.1..HEAD
 
 Release-notes themes (Modelers, Runtime Tasks & Forms, Jobs Batches & Events, History & Audit, Identity & Tenants, API Inspector, Authentication, Design System & Theming, …) are defined in [release.config.mjs](release.config.mjs) and grouped by scope. Add new scopes to the theme that best fits — `scripts/release/check-scope.mjs` validates the mapping.
 
-Pre-1.0 posture: no compatibility guarantees between pre-1.0 releases. Breaking changes may land at any time. **1.0.0 is the first compatibility-stable release.** This is rendered as a banner on every release page.
+Versioning follows SemVer since 1.0.0: `feat` bumps the minor version, `fix` / `perf` / `refactor` bump the patch version, and a breaking change bumps the major version.
 
 ---
 

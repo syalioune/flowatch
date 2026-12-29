@@ -28,8 +28,6 @@
 //          in commit messages.
 //
 //   4. Custom header + footer partials that bake in:
-//        - the project's pre-1.0 posture banner (no compatibility
-//          guarantees between pre-1.0 releases).
 //        - a "Known issues" section auto-fetched from
 //          `gh issue list --milestone <X.Y.0> --label known-issue
 //          --state open` at config-load time. Milestone is derived
@@ -235,16 +233,6 @@ function tallyLine(milestoneVersion, previousTag) {
 // merge. Good enough; the merge happens within minutes of CI start.
 const previousTag = process.env.SEMANTIC_RELEASE_PREVIOUS_TAG ?? "v0.0.1";
 const tally = tallyLine(milestone, previousTag);
-
-// Pre-1.0 posture banner. Renders below the `## v<X> (date)` heading
-// and above the first conventional-commits section. Mirrors the
-// closure plan §1 wording so policy stays in one place even when read
-// straight off the GitHub Release page.
-const PRE_1_0_BANNER = `> ⚠️ **Pre-1.0 posture.** Flowatch does **not** guarantee compatibility
-> between pre-1.0 releases. Breaking changes may land at any time.
-> Operators following the main branch should expect to rebuild state
-> between releases. **1.0.0** will be the first public,
-> compatibility-stable milestone.`;
 
 // ---------------------------------------------------------------------
 // Section types — every conventional-commits type maps to a section.
@@ -735,19 +723,12 @@ export default {
       {
         preset: "conventionalcommits",
         releaseRules: [
-          // Pre-1.0 line: every routine commit type maps to PATCH so
-          // the milestone path stays 0.0.1 → 0.0.2 → 0.0.3 (no
-          // accidental 0.1.0 from a feat-only burst). Each milestone
-          // is a deliberate patch bump via the release/* flow, not a
-          // by-product of commit-type heuristics.
-          { type: "feat", release: "patch" },
+          // SemVer since 1.0.0: features bump MINOR, fixes and internal
+          // changes bump PATCH, breaking changes bump MAJOR.
+          { type: "feat", release: "minor" },
           { type: "fix", release: "patch" },
           { type: "perf", release: "patch" },
           { type: "refactor", release: "patch" },
-          // BREAKING CHANGE maps to MAJOR (not minor) so the planned
-          // 0.0.3 → 1.0.0 GA jump triggers correctly. Mapping breaking
-          // to minor would emit 0.1.0 — a version the milestone plan
-          // explicitly skips.
           { breaking: true, release: "major" },
         ],
       },

@@ -77,8 +77,8 @@ body:
   - type: dropdown
     id: compat_impact
     attributes:
-      label: Pre-1.0 compatibility impact
-      description: "Pre-1.0 has no compat guarantee, but breakage should still be intentional and announced (see `release.config.mjs` PRE_1_0_BANNER)."
+      label: Compatibility impact
+      description: "Breaking changes require a major version bump, so they must be intentional and announced."
       options:
         - No user-facing break
         - Connection / settings / localStorage shape changes (operators must reconfigure)

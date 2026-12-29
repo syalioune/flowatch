@@ -42,7 +42,7 @@ Both `main` and `develop` are protected via [`scripts/bootstrap-gh/protect-branc
   - `main` → stable `vX.Y.Z`
   - `develop` → `vX.Y.Z-beta.N`
   - `release/*` → `vX.Y.Z-rc.N`
-- **Pre-1.0 posture:** no compatibility guarantees between pre-1.0 releases — see the `PRE_1_0_BANNER` in [`release.config.mjs`](../release.config.mjs).
+- **Versioning:** SemVer since 1.0.0 (`feat` → minor, `fix` / `perf` / `refactor` → patch, breaking change → major) — see `releaseRules` in [`release.config.mjs`](../release.config.mjs).
 
 ## Milestones
 Roadmap per [`_bmad-output/planning-artifacts/epics.md`](../_bmad-output/planning-artifacts/epics.md):
