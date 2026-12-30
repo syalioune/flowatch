@@ -8,7 +8,8 @@
  * changes afterwards, so components read it with `getDeploymentConfig()`.
  *
  * The file format is a public contract: additive changes only within a major
- * version. `public/brand/flowatch.config.json` must equal the defaults below.
+ * version. `public/brand/flowatch.config.json` must equal the defaults below plus
+ * `SHIPPED_BRAND_ASSETS`.
  */
 
 export const LOOKS = ["editorial", "terminal", "industrial"] as const;
@@ -23,14 +24,30 @@ export interface DisplayDefaults {
   showEndpoints: boolean;
 }
 
+export interface BrandConfig {
+  name: string;
+  showName: boolean;
+  /** Resolved URLs; `null` means the bundled asset. */
+  logo: { light: string | null; dark: string | null };
+  favicon: string | null;
+}
+
 export interface DeploymentConfig {
-  brand: { name: string };
+  brand: BrandConfig;
   defaults: DisplayDefaults;
 }
 
 export const DEFAULT_DEPLOYMENT_CONFIG: DeploymentConfig = {
-  brand: { name: "Flowatch" },
+  // An omitted asset is `null`, not the shipped path: a company mount replaces
+  // all of /brand/, so a shipped path would answer 404 there.
+  brand: { name: "Flowatch", showName: true, logo: { light: null, dark: null }, favicon: null },
   defaults: { look: "editorial", theme: "light", density: "regular", showEndpoints: true },
+};
+
+/** Asset paths written in the shipped configuration file. */
+export const SHIPPED_BRAND_ASSETS = {
+  logo: { light: "flowatch-mark-light.svg", dark: "flowatch-mark-dark.svg" },
+  favicon: "flowatch-favicon.svg",
 };
 
 /** Validity of each `defaults` field, shared with the stored user choices. */
@@ -43,7 +60,7 @@ export const DISPLAY_FIELDS: Record<keyof DisplayDefaults, (v: unknown) => boole
 
 const CONFIG_URL = "/brand/flowatch.config.json";
 const TIMEOUT_MS = 1000;
-const LOG_PREFIX = "[flowatch] flowatch.config.json:";
+export const LOG_PREFIX = "[flowatch] flowatch.config.json:";
 
 let current = DEFAULT_DEPLOYMENT_CONFIG;
 
@@ -51,6 +68,21 @@ export const getDeploymentConfig = (): DeploymentConfig => current;
 
 export const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === "object" && !Array.isArray(v);
+
+/**
+ * Resolve an asset path against the configuration file's URL. Returns null unless
+ * the result stays on the app's own origin AND protocol: the origin alone would
+ * let `blob:` URLs through.
+ */
+export function resolveBrandAsset(path: string): string | null {
+  try {
+    const url = new URL(path, new URL(CONFIG_URL, window.location.origin));
+    const { origin, protocol } = window.location;
+    return url.origin === origin && url.protocol === protocol ? url.href : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Validate the parsed file. Only known fields are copied; an omitted field uses
@@ -63,7 +95,10 @@ export function parseDeploymentConfig(raw: unknown): {
 } {
   const warnings: string[] = [];
   const config: DeploymentConfig = {
-    brand: { ...DEFAULT_DEPLOYMENT_CONFIG.brand },
+    brand: {
+      ...DEFAULT_DEPLOYMENT_CONFIG.brand,
+      logo: { ...DEFAULT_DEPLOYMENT_CONFIG.brand.logo },
+    },
     defaults: { ...DEFAULT_DEPLOYMENT_CONFIG.defaults },
   };
   const reportUnknown = (obj: Record<string, unknown>, known: string[], prefix: string) => {
@@ -88,12 +123,50 @@ export function parseDeploymentConfig(raw: unknown): {
   }
   reportUnknown(raw, Object.keys(DEFAULT_DEPLOYMENT_CONFIG), "");
 
-  const name = section("brand", raw.brand, ["name"])?.name;
+  let rejectedLogo = false;
+  /** An omitted asset is silent; an unusable one is reported. */
+  const asset = (field: string, value: unknown): string | null => {
+    if (value === undefined) return null;
+    const url = typeof value === "string" && value.trim() ? resolveBrandAsset(value.trim()) : null;
+    if (url === null) {
+      warnings.push(`${field}: expected a path on the app's own origin, using the default`);
+    }
+    return url;
+  };
+
+  const brand = section("brand", raw.brand, Object.keys(DEFAULT_DEPLOYMENT_CONFIG.brand));
+  const name = brand?.name;
   if (typeof name === "string" && name.trim()) {
     config.brand.name = name.trim();
   } else if (name !== undefined) {
     warnings.push("brand.name: expected a non-empty string, using the default");
   }
+
+  if (typeof brand?.showName === "boolean") {
+    config.brand.showName = brand.showName;
+  } else if (brand?.showName !== undefined) {
+    warnings.push("brand.showName: expected true or false, using the default");
+  }
+
+  const logo = section("brand.logo", brand?.logo, ["light", "dark"]);
+  // A misspelled key is a logo the operator meant to set: rejected too.
+  const misspelled = Object.keys(logo ?? {}).some(
+    (k) => !(THEMES as readonly string[]).includes(k),
+  );
+  if (misspelled || (brand?.logo !== undefined && !logo)) rejectedLogo = true;
+  const themeLogo = (theme: (typeof THEMES)[number]) => {
+    const url = asset(`brand.logo.${theme}`, logo?.[theme]);
+    if (url === null && logo?.[theme] !== undefined) rejectedLogo = true;
+    return url;
+  };
+  const light = themeLogo("light");
+  const dark = themeLogo("dark");
+  // One valid logo serves both themes.
+  config.brand.logo = { light: light ?? dark, dark: dark ?? light };
+  // A rejected logo behaves like one that cannot be loaded: the name replaces it.
+  if (rejectedLogo && light === null && dark === null) config.brand.showName = true;
+
+  config.brand.favicon = asset("brand.favicon", brand?.favicon);
 
   const defaults = section("defaults", raw.defaults, Object.keys(DISPLAY_FIELDS));
   for (const [key, isValid] of Object.entries(DISPLAY_FIELDS)) {

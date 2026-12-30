@@ -1,0 +1,8 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none" role="img" aria-label="Flowatch mark">
+  <!-- Geometry of flowatch-mark.svg with fixed colours and no fill inside the eye,
+       so that it works on any background. -->
+  <path d="M3 16H9 M23 16H29" stroke="oklch(22% 0.01 60)" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="16" cy="16" r="6" stroke="oklch(52% 0.16 32)" stroke-width="2"/>
+  <circle cx="16" cy="16" r="2" fill="oklch(52% 0.16 32)"/>
+</svg>

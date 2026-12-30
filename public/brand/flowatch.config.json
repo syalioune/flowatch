@@ -1,6 +1,9 @@
 {
   "brand": {
-    "name": "Flowatch"
+    "name": "Flowatch",
+    "showName": true,
+    "logo": { "light": "flowatch-mark-light.svg", "dark": "flowatch-mark-dark.svg" },
+    "favicon": "flowatch-favicon.svg"
   },
   "defaults": {
     "look": "editorial",

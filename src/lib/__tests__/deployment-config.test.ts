@@ -27,22 +27,51 @@ const answer = (body: string, status = 200) => {
   return stub;
 };
 const BUILT_IN = { look: "editorial", theme: "light", density: "regular", showEndpoints: true };
+const NO_ASSETS = { showName: true, logo: { light: null, dark: null }, favicon: null };
+const ACME = { name: "Acme", ...NO_ASSETS };
+const url = (path: string) => new URL(path, `${window.location.origin}/brand/`).href;
+const repo = (path: string) => readFileSync(resolve(__dirname, "../../..", path), "utf8");
 const name = () => mod.getDeploymentConfig().brand.name;
 const warnings = () => warn.mock.calls.map((c) => String(c[0]));
 
+const ASSETS = ["flowatch-mark-light.svg", "flowatch-mark-dark.svg", "flowatch-favicon.svg"];
+
 describe("shipped file (Pattern P-008 guard)", () => {
-  it("equals the bundled defaults and parses without warnings", () => {
-    const path = resolve(__dirname, "../../../public/brand/flowatch.config.json");
-    const shipped: unknown = JSON.parse(readFileSync(path, "utf8"));
-    expect(shipped).toEqual(mod.DEFAULT_DEPLOYMENT_CONFIG);
+  it("equals the defaults plus the shipped assets and parses without warnings", () => {
+    const shipped: unknown = JSON.parse(repo("public/brand/flowatch.config.json"));
+    expect(shipped).toEqual({
+      ...mod.DEFAULT_DEPLOYMENT_CONFIG,
+      brand: { ...mod.DEFAULT_DEPLOYMENT_CONFIG.brand, ...mod.SHIPPED_BRAND_ASSETS },
+    });
     expect(mod.parseDeploymentConfig(shipped).warnings).toEqual([]);
+  });
+
+  it.each(ASSETS)("public/brand/%s is byte-identical to branding/", (file) => {
+    expect(repo(`public/brand/${file}`)).toBe(repo(`branding/${file}`));
+  });
+
+  it.each(ASSETS)("%s has fixed colours and an SPDX line", (file) => {
+    const svg = repo(`branding/${file}`);
+    expect(svg).not.toMatch(/var\(|currentColor|prefers-color-scheme/);
+    expect(svg).toContain("SPDX-License-Identifier: Apache-2.0");
+  });
+
+  it.each([
+    ["light", `:root {`],
+    ["dark", `[data-theme="dark"]`],
+  ])("the %s mark uses the editorial --fg and --accent", (theme, selector) => {
+    const tokens = repo("src/styles/tokens.css");
+    const block = tokens.slice(tokens.indexOf(selector));
+    const token = (n: string) => block.match(new RegExp(`--${n}:\\s*(oklch\\([^)]*\\))`))?.[1];
+    const svg = repo(`branding/flowatch-mark-${theme}.svg`);
+    expect([...new Set(svg.match(/oklch\([^)]*\)/g))]).toEqual([token("fg"), token("accent")]);
   });
 });
 
 describe("parseDeploymentConfig", () => {
   it("applies a valid name, trimmed", () => {
     expect(mod.parseDeploymentConfig({ brand: { name: "  Acme Workflow " } })).toEqual({
-      config: { brand: { name: "Acme Workflow" }, defaults: BUILT_IN },
+      config: { brand: { name: "Acme Workflow", ...NO_ASSETS }, defaults: BUILT_IN },
       warnings: [],
     });
   });
@@ -85,7 +114,7 @@ describe("parseDeploymentConfig", () => {
       accent: "x",
       brand: { name: "Acme", nmae: "s3cret" },
     });
-    expect(result.config).toEqual({ brand: { name: "Acme" }, defaults: BUILT_IN });
+    expect(result.config).toEqual({ brand: ACME, defaults: BUILT_IN });
     expect(result.warnings).toEqual([
       "accent: unknown field, ignored",
       "brand.nmae: unknown field, ignored",
@@ -132,7 +161,7 @@ describe("parseDeploymentConfig defaults (Story 41.3)", () => {
 
   it.each([null, "dark", ["dark"]])("rejects defaults that are not an object: %j", (defaults) => {
     const result = mod.parseDeploymentConfig({ brand: { name: "Acme" }, defaults });
-    expect(result.config).toEqual({ brand: { name: "Acme" }, defaults: BUILT_IN });
+    expect(result.config).toEqual({ brand: ACME, defaults: BUILT_IN });
     expect(result.warnings).toHaveLength(1);
     expect(result.warnings[0]).toMatch(/^defaults: /);
   });
@@ -146,6 +175,100 @@ describe("parseDeploymentConfig defaults (Story 41.3)", () => {
   it("does not mutate the bundled defaults", () => {
     mod.parseDeploymentConfig({ defaults: { theme: "dark" } });
     expect(mod.DEFAULT_DEPLOYMENT_CONFIG.defaults).toEqual(BUILT_IN);
+  });
+});
+
+describe("parseDeploymentConfig brand assets (Story 41.4)", () => {
+  const brand = (value: Record<string, unknown>) => mod.parseDeploymentConfig({ brand: value });
+
+  it.each(["a.svg", "./a.svg", "../a.svg", "/img/a.png"])("resolves %s from /brand/", (path) => {
+    const { config, warnings } = brand({ logo: { light: path, dark: path }, favicon: path });
+    expect(config.brand.logo).toEqual({ light: url(path), dark: url(path) });
+    expect(config.brand.favicon).toBe(url(path));
+    expect(warnings).toEqual([]);
+  });
+
+  it("accepts an absolute URL on the own origin", () => {
+    const own = `${window.location.origin}/x/a.svg`;
+    expect(brand({ favicon: own }).config.brand.favicon).toBe(own);
+  });
+
+  it.each([
+    ["another origin", "https://cdn.example.com/s3cret.svg"],
+    ["protocol-relative", "//cdn.example.com/s3cret.svg"],
+    ["backslashes", "\\\\cdn.example.com\\s3cret.svg"],
+    ["data:", "data:image/svg+xml,s3cret"],
+    ["javascript:", "javascript:alert('s3cret')"],
+    ["blob: on the own origin", `blob:${window.location.origin}/s3cret`],
+    ["unparsable", "http://[s3cret"],
+    ["empty", ""],
+    ["blank", "   "],
+    ["a number", 42],
+    ["null", null],
+  ])("rejects %s with one warning per field, without the value", (_label, value) => {
+    const { config, warnings } = brand({ logo: { dark: value }, favicon: value });
+    expect(config.brand).toMatchObject({ logo: { light: null, dark: null }, favicon: null });
+    expect(warnings).toHaveLength(2);
+    expect(warnings[0]).toMatch(/^brand\.logo\.dark: /);
+    expect(warnings[1]).toMatch(/^brand\.favicon: /);
+    expect(warnings.join()).not.toContain("s3cret");
+  });
+
+  it.each(["light", "dark"])("uses a lone %s logo for both themes", (theme) => {
+    const { config, warnings } = brand({ logo: { [theme]: "a.svg" } });
+    expect(config.brand.logo).toEqual({ light: url("a.svg"), dark: url("a.svg") });
+    expect(warnings).toEqual([]);
+  });
+
+  it("fills a rejected logo with the valid one", () => {
+    const { config, warnings } = brand({ logo: { light: "//x/a.svg", dark: "d.svg" } });
+    expect(config.brand.logo).toEqual({ light: url("d.svg"), dark: url("d.svg") });
+    expect(warnings).toHaveLength(1);
+  });
+
+  it.each(["a.svg", ["a.svg"], null])("rejects a logo that is not an object: %j", (logo) => {
+    const { config, warnings } = brand({ logo });
+    expect(config.brand.logo).toEqual({ light: null, dark: null });
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(/^brand\.logo: /);
+  });
+
+  it("names an unknown logo key and keeps accent unknown", () => {
+    expect(brand({ logo: { lite: "a.svg" }, accent: "x" }).warnings).toEqual([
+      "brand.accent: unknown field, ignored",
+      "brand.logo.lite: unknown field, ignored",
+    ]);
+  });
+
+  it.each([
+    [{ light: "//x/a.svg", dark: "data:," }],
+    ["a.svg"],
+  ])("shows the name when every logo is rejected: %j", (logo) => {
+    expect(brand({ showName: false, logo }).config.brand.showName).toBe(true);
+  });
+
+  it("shows the name when the only logo key is misspelled", () => {
+    const { config } = brand({ showName: false, logo: { lite: "a.svg" } });
+    expect(config.brand.showName).toBe(true);
+  });
+
+  it("keeps showName false without a logo, or with a valid one", () => {
+    expect(brand({ showName: false }).config.brand.showName).toBe(false);
+    expect(brand({ showName: false, favicon: "//x" }).config.brand.showName).toBe(false);
+    const oneValid = brand({ showName: false, logo: { light: "a.svg", dark: "//x" } });
+    expect(oneValid.config.brand.showName).toBe(false);
+  });
+
+  it("warns for a showName that is not a boolean", () => {
+    const { config, warnings } = brand({ showName: "false" });
+    expect(config.brand.showName).toBe(true);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(/^brand\.showName: /);
+  });
+
+  it("does not mutate the bundled defaults", () => {
+    brand({ logo: { light: "a.svg" } });
+    expect(mod.DEFAULT_DEPLOYMENT_CONFIG.brand.logo).toEqual({ light: null, dark: null });
   });
 });
 
