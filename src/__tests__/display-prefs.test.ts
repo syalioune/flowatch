@@ -31,4 +31,13 @@ describe("applyDisplayPrefs (Story 41.3)", () => {
     expect(accent()).toBe("");
     expect(html.dataset.endpoints).toBe("hidden");
   });
+
+  it("marks <html> while a palette is active, so the brand accent steps aside (Story 41.5)", () => {
+    applyDisplayPrefs({ ...BUILT_IN_TWEAKS, accent: "cobalt" });
+    expect(html.dataset.accent).toBe("cobalt");
+    applyDisplayPrefs({ ...BUILT_IN_TWEAKS, accent: "default" });
+    expect(html.hasAttribute("data-accent")).toBe(false);
+    applyDisplayPrefs({ ...BUILT_IN_TWEAKS, accent: "no-such-palette" });
+    expect(html.hasAttribute("data-accent")).toBe(false);
+  });
 });

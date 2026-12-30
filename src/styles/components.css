@@ -465,7 +465,7 @@
 .btn[data-variant="danger-strong"] {
   background: var(--bad);
   border-color: var(--bad);
-  color: var(--accent-fg);
+  color: var(--bad-contrast);
 }
 .btn[data-variant="danger-strong"]:hover:not(:disabled) {
   filter: brightness(1.05);

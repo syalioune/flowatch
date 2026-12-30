@@ -27,12 +27,33 @@ const answer = (body: string, status = 200) => {
   return stub;
 };
 const BUILT_IN = { look: "editorial", theme: "light", density: "regular", showEndpoints: true };
-const NO_ASSETS = { showName: true, logo: { light: null, dark: null }, favicon: null };
+const NO_ASSETS = { showName: true, logo: { light: null, dark: null }, favicon: null, accent: {} };
 const ACME = { name: "Acme", ...NO_ASSETS };
 const url = (path: string) => new URL(path, `${window.location.origin}/brand/`).href;
 const repo = (path: string) => readFileSync(resolve(__dirname, "../../..", path), "utf8");
 const name = () => mod.getDeploymentConfig().brand.name;
 const warnings = () => warn.mock.calls.map((c) => String(c[0]));
+
+/** The six Flowatch accents as `brand.accent` writes them, read from tokens.css. */
+function tokenAccents() {
+  const css = repo("src/styles/tokens.css");
+  const entry = (look: string, theme: string) => {
+    const start = css.indexOf(`html[data-look="${look}"][data-theme="${theme}"] {`);
+    const block = css.slice(start, css.indexOf("}", start));
+    const token = (n: string) =>
+      (block.match(new RegExp(`--${n}:\\s*([^;]+);`))?.[1] ?? "")
+        .replace(/\s+/g, " ")
+        .replace(/\( | \)/g, (m) => m.trim())
+        .trim();
+    return { color: token("accent"), on: token("accent-fg"), soft: token("accent-soft") };
+  };
+  return Object.fromEntries(
+    ["editorial", "terminal", "industrial"].map((look) => [
+      look,
+      { light: entry(look, "light"), dark: entry(look, "dark") },
+    ]),
+  );
+}
 
 const ASSETS = ["flowatch-mark-light.svg", "flowatch-mark-dark.svg", "flowatch-favicon.svg"];
 
@@ -41,7 +62,11 @@ describe("shipped file (Pattern P-008 guard)", () => {
     const shipped: unknown = JSON.parse(repo("public/brand/flowatch.config.json"));
     expect(shipped).toEqual({
       ...mod.DEFAULT_DEPLOYMENT_CONFIG,
-      brand: { ...mod.DEFAULT_DEPLOYMENT_CONFIG.brand, ...mod.SHIPPED_BRAND_ASSETS },
+      brand: {
+        ...mod.DEFAULT_DEPLOYMENT_CONFIG.brand,
+        ...mod.SHIPPED_BRAND_ASSETS,
+        accent: tokenAccents(),
+      },
     });
     expect(mod.parseDeploymentConfig(shipped).warnings).toEqual([]);
   });
@@ -233,9 +258,8 @@ describe("parseDeploymentConfig brand assets (Story 41.4)", () => {
     expect(warnings[0]).toMatch(/^brand\.logo: /);
   });
 
-  it("names an unknown logo key and keeps accent unknown", () => {
-    expect(brand({ logo: { lite: "a.svg" }, accent: "x" }).warnings).toEqual([
-      "brand.accent: unknown field, ignored",
+  it("names an unknown logo key", () => {
+    expect(brand({ logo: { lite: "a.svg" } }).warnings).toEqual([
       "brand.logo.lite: unknown field, ignored",
     ]);
   });
@@ -269,6 +293,104 @@ describe("parseDeploymentConfig brand assets (Story 41.4)", () => {
   it("does not mutate the bundled defaults", () => {
     brand({ logo: { light: "a.svg" } });
     expect(mod.DEFAULT_DEPLOYMENT_CONFIG.brand.logo).toEqual({ light: null, dark: null });
+  });
+});
+
+describe("parseDeploymentConfig accent (Story 41.5)", () => {
+  const parse = (accent: unknown) => {
+    const { config, warnings } = mod.parseDeploymentConfig({ brand: { accent } });
+    return { accent: config.brand.accent, warnings };
+  };
+  const BLUE = { color: "#0052cc", on: "#ffffff", soft: "#eef" };
+  const PALE_IN = { color: "#6ea8ff", on: "#0b1a33" };
+  const PALE = { ...PALE_IN, soft: null };
+  const perLook = (entry: object) => ({ editorial: entry, terminal: entry, industrial: entry });
+
+  it("applies an entry per theme to all three looks", () => {
+    expect(parse({ light: BLUE, dark: PALE_IN })).toEqual({
+      accent: perLook({ light: BLUE, dark: PALE }),
+      warnings: [],
+    });
+  });
+
+  it("lets one look override all looks, per entry and not per field", () => {
+    const own = { color: "oklch(80% 0.15 200)" };
+    const { accent, warnings } = parse({ light: BLUE, terminal: { light: own } });
+    expect(accent.terminal).toEqual({ light: { ...own, on: null, soft: null } });
+    expect(accent.editorial).toEqual({ light: BLUE });
+    expect(warnings).toEqual([]);
+  });
+
+  it("leaves a theme without an accent out", () => {
+    expect(parse({ dark: PALE_IN }).accent).toEqual(perLook({ dark: PALE }));
+    expect(parse({ terminal: { dark: PALE_IN } }).accent).toEqual({ terminal: { dark: PALE } });
+    expect(parse({}).accent).toEqual({});
+  });
+
+  it.each([
+    "#000",
+    "#0052CC",
+    "oklch(80% 0.15 200)",
+    "oklch(0.8 0 200deg)",
+    "  #000 ",
+  ])("accepts %j", (color) => {
+    const { accent, warnings } = parse({ light: { color } });
+    expect(accent.editorial?.light?.color).toBe(color.trim());
+    expect(warnings).toEqual([]);
+  });
+
+  it.each([
+    "#ffff",
+    "#ffffff80",
+    "oklch(50% 0.1 20 / 50%)",
+    "red",
+    "var(--s3cret)",
+    "#000; } s3cret {",
+    42,
+    null,
+  ])("rejects the colour %j in every field, without the value", (value) => {
+    const color = parse({ light: { color: value, on: "#fff" } });
+    expect(color.accent).toEqual({});
+    expect(color.warnings).toEqual([
+      "brand.accent.light.color: expected a hex or oklch() colour, ignoring the entry",
+    ]);
+    const rest = parse({ terminal: { dark: { color: "#000", on: value, soft: value } } });
+    expect(rest.accent).toEqual({ terminal: { dark: { color: "#000", on: null, soft: null } } });
+    expect(rest.warnings).toEqual([
+      "brand.accent.terminal.dark.on: expected a hex or oklch() colour, ignored",
+      "brand.accent.terminal.dark.soft: expected a hex or oklch() colour, ignored",
+    ]);
+  });
+
+  it("falls back to all looks when a look's entry has no usable colour", () => {
+    const { accent, warnings } = parse({ light: BLUE, terminal: { light: { on: "#000" } } });
+    expect(accent.terminal).toEqual({ light: BLUE });
+    expect(warnings).toEqual([
+      "brand.accent.terminal.light.color: expected a hex or oklch() colour, ignoring the entry",
+    ]);
+  });
+
+  it.each([
+    [{ terminl: {} }, "brand.accent.terminl: unknown field, ignored"],
+    [
+      { terminal: { dark: { color: "#000", colour: "#000" } } },
+      "brand.accent.terminal.dark.colour: unknown field, ignored",
+    ],
+    [{ terminal: { drak: {} } }, "brand.accent.terminal.drak: unknown field, ignored"],
+    ["#000", "brand.accent: expected an object, using the defaults"],
+    [{ light: "#000" }, "brand.accent.light: expected an object, using the defaults"],
+    [{ terminal: null }, "brand.accent.terminal: expected an object, using the defaults"],
+    [
+      { terminal: { dark: [] } },
+      "brand.accent.terminal.dark: expected an object, using the defaults",
+    ],
+  ])("reports %j", (accent, warning) => {
+    expect(parse(accent).warnings).toEqual([warning]);
+  });
+
+  it("does not mutate the bundled defaults", () => {
+    parse({ light: BLUE });
+    expect(mod.DEFAULT_DEPLOYMENT_CONFIG.brand.accent).toEqual({});
   });
 });
 

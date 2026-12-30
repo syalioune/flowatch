@@ -9,8 +9,10 @@
  *
  * The file format is a public contract: additive changes only within a major
  * version. `public/brand/flowatch.config.json` must equal the defaults below plus
- * `SHIPPED_BRAND_ASSETS`.
+ * `SHIPPED_BRAND_ASSETS` and the `brand.accent` entries copied from tokens.css.
  */
+
+import { parseColor } from "./contrast";
 
 export const LOOKS = ["editorial", "terminal", "industrial"] as const;
 export const THEMES = ["light", "dark"] as const;
@@ -24,12 +26,28 @@ export interface DisplayDefaults {
   showEndpoints: boolean;
 }
 
+export type Look = (typeof LOOKS)[number];
+export type Theme = (typeof THEMES)[number];
+
+/** A company accent for one look × theme (Story 41.5). */
+export interface AccentEntry {
+  color: string;
+  /** Text on the accent; `null` keeps the look's `--accent-fg`. */
+  on: string | null;
+  /** Tinted background; `null` derives it from the accent. */
+  soft: string | null;
+}
+
+export type AccentConfig = Partial<Record<Look, Partial<Record<Theme, AccentEntry>>>>;
+
 export interface BrandConfig {
   name: string;
   showName: boolean;
   /** Resolved URLs; `null` means the bundled asset. */
   logo: { light: string | null; dark: string | null };
   favicon: string | null;
+  /** A look × theme without an entry keeps the Flowatch accent. */
+  accent: AccentConfig;
 }
 
 export interface DeploymentConfig {
@@ -40,7 +58,13 @@ export interface DeploymentConfig {
 export const DEFAULT_DEPLOYMENT_CONFIG: DeploymentConfig = {
   // An omitted asset is `null`, not the shipped path: a company mount replaces
   // all of /brand/, so a shipped path would answer 404 there.
-  brand: { name: "Flowatch", showName: true, logo: { light: null, dark: null }, favicon: null },
+  brand: {
+    name: "Flowatch",
+    showName: true,
+    logo: { light: null, dark: null },
+    favicon: null,
+    accent: {},
+  },
   defaults: { look: "editorial", theme: "light", density: "regular", showEndpoints: true },
 };
 
@@ -98,6 +122,7 @@ export function parseDeploymentConfig(raw: unknown): {
     brand: {
       ...DEFAULT_DEPLOYMENT_CONFIG.brand,
       logo: { ...DEFAULT_DEPLOYMENT_CONFIG.brand.logo },
+      accent: {},
     },
     defaults: { ...DEFAULT_DEPLOYMENT_CONFIG.defaults },
   };
@@ -167,6 +192,48 @@ export function parseDeploymentConfig(raw: unknown): {
   if (rejectedLogo && light === null && dark === null) config.brand.showName = true;
 
   config.brand.favicon = asset("brand.favicon", brand?.favicon);
+
+  /** A colour string that is safe to put in a stylesheet, else null. */
+  const color = (value: unknown): string | null =>
+    typeof value === "string" && parseColor(value.trim()) ? value.trim() : null;
+  /** `on` and `soft` are optional: an unusable one behaves like a missing one. */
+  const optionalColor = (field: string, value: unknown): string | null => {
+    const result = color(value);
+    if (result === null && value !== undefined) {
+      warnings.push(`${field}: expected a hex or oklch() colour, ignored`);
+    }
+    return result;
+  };
+  /** Without a usable `color` the whole entry is dropped. */
+  const accentEntry = (path: string, value: unknown): AccentEntry | undefined => {
+    const entry = section(path, value, ["color", "on", "soft"]);
+    if (!entry) return undefined;
+    const main = color(entry.color);
+    if (main === null) {
+      warnings.push(`${path}.color: expected a hex or oklch() colour, ignoring the entry`);
+      return undefined;
+    }
+    return {
+      color: main,
+      on: optionalColor(`${path}.on`, entry.on),
+      soft: optionalColor(`${path}.soft`, entry.soft),
+    };
+  };
+
+  // Keys are themes (all looks) and look names (one look).
+  const accent = section("brand.accent", brand?.accent, [...THEMES, ...LOOKS]);
+  const shared = {
+    light: accentEntry("brand.accent.light", accent?.light),
+    dark: accentEntry("brand.accent.dark", accent?.dark),
+  };
+  for (const look of LOOKS) {
+    const own = section(`brand.accent.${look}`, accent?.[look], [...THEMES]);
+    for (const theme of THEMES) {
+      // Precedence is per entry: mixing fields would pair colours nobody paired.
+      const entry = accentEntry(`brand.accent.${look}.${theme}`, own?.[theme]) ?? shared[theme];
+      if (entry) config.brand.accent[look] = { ...config.brand.accent[look], [theme]: entry };
+    }
+  }
 
   const defaults = section("defaults", raw.defaults, Object.keys(DISPLAY_FIELDS));
   for (const [key, isValid] of Object.entries(DISPLAY_FIELDS)) {

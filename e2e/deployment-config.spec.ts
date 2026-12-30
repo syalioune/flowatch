@@ -51,6 +51,32 @@ test.describe("Deployment configuration (Story 41.2)", () => {
         showName: true,
         logo: { light: "flowatch-mark-light.svg", dark: "flowatch-mark-dark.svg" },
         favicon: "flowatch-favicon.svg",
+        accent: {
+          editorial: {
+            light: { color: "oklch(52% 0.16 32)", on: "#fff", soft: "oklch(94% 0.04 32)" },
+            dark: {
+              color: "oklch(72% 0.16 32)",
+              on: "oklch(18% 0.02 30)",
+              soft: "oklch(28% 0.06 32)",
+            },
+          },
+          terminal: {
+            light: { color: "oklch(56% 0.21 264)", on: "#fff", soft: "oklch(94% 0.05 264)" },
+            dark: {
+              color: "oklch(72% 0.18 264)",
+              on: "oklch(14% 0.02 260)",
+              soft: "oklch(28% 0.08 264)",
+            },
+          },
+          industrial: {
+            light: { color: "oklch(52% 0.17 250)", on: "#fff", soft: "oklch(94% 0.045 250)" },
+            dark: {
+              color: "oklch(70% 0.18 250)",
+              on: "oklch(15% 0.03 250)",
+              soft: "oklch(28% 0.08 250)",
+            },
+          },
+        },
       },
       defaults: { look: "editorial", theme: "light", density: "regular", showEndpoints: true },
     });

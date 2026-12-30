@@ -98,7 +98,7 @@ The tweaks panel is a floating, dev-time design control surface. It is **always 
 | `TweakSection`     | Section header + grouped rows.                                                             |
 | `TweakRow`         | Single labeled row, inline or stacked.                                                     |
 | `TweakRadio`       | Radio-segmented control (used for Look / Theme / Density).                                 |
-| `TweakSelect`      | Dropdown (used for Accent palette).                                                        |
+| `TweakSelect`      | Dropdown (used for Accent palette). A palette other than Default sets `data-accent` on `<html>`, which switches the configured brand accent off. |
 | `TweakSlider`      | Range slider with units (not currently wired in `App`).                                    |
 | `TweakToggle`      | Labelled switch (used for **Show endpoints**, a display preference, not an access control).                                             |
 | `TweakText`        | Text input.                                                                                |
@@ -120,7 +120,7 @@ Single component `App()` that owns:
 - The `inspectorOpen` / `settingsOpen` modal flags.
 - The `conn` engine-connection probe (`api.ping()` on mount).
 - The `navCounts` polled for tasks and jobs.
-- Connection of `useTweaks` state to `<html>` `data-*` attributes and the accent CSS variable.
+- Connection of `useTweaks` state to `<html>` `data-*` attributes (including `data-accent` while a palette is active) and the accent CSS variable. A configured brand accent is a separate `<style id="brand-accent">`, written once at startup by [src/lib/brand-accent.ts](../src/lib/brand-accent.ts).
 
 Two important constant maps that must be updated when adding a screen:
 

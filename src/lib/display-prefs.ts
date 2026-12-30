@@ -30,6 +30,12 @@ export function applyDisplayPrefs(values: TweakValues): void {
   root.dataset.density = values.density;
   applyEndpointVisibility(values.showEndpoints);
   const accent = ACCENT_PALETTES[values.accent]?.[values.theme];
-  if (accent) root.style.setProperty("--accent", accent);
-  else root.style.removeProperty("--accent");
+  if (accent) {
+    root.style.setProperty("--accent", accent);
+    // Switches the brand stylesheet off (brand-accent.ts, Story 41.5).
+    root.dataset.accent = values.accent;
+  } else {
+    root.style.removeProperty("--accent");
+    delete root.dataset.accent;
+  }
 }
