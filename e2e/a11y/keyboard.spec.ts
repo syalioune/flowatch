@@ -303,7 +303,7 @@ test.describe("Story 18.1 — global handler does NOT fire in editable element",
   test("Ctrl+Shift+T suppressed when focus is on an <input>", async ({ page }) => {
     await page.goto("/");
     await waitForScreenReady(page, SCREENS.dashboard);
-    await page.evaluate(() => localStorage.removeItem("flowatch.tweaks.v1"));
+    await page.evaluate(() => localStorage.removeItem("flowatch.tweaks.v2"));
     await expect(page.getByTestId("tweaks-panel")).toBeHidden();
     const search = page.locator(".topbar .search input");
     await search.focus();
@@ -316,7 +316,7 @@ test.describe("Story 18.1 — global handler does NOT fire in editable element",
   }) => {
     await page.goto("/");
     await waitForScreenReady(page, SCREENS.dashboard);
-    await page.evaluate(() => localStorage.removeItem("flowatch.tweaks.v1"));
+    await page.evaluate(() => localStorage.removeItem("flowatch.tweaks.v2"));
     await expect(page.getByTestId("tweaks-panel")).toBeHidden();
     // Make sure focus is on body, not on an input.
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());

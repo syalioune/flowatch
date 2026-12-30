@@ -90,7 +90,7 @@ For sub-app endpoints, pass `{ base: dmnBase() }` / `{ base: appBase() }` / `{ b
 
 [src/styles/tokens.css](../src/styles/tokens.css) defines three "looks" × two themes × three densities via `:root[data-look][data-theme][data-density]` selectors. [src/styles/components.css](../src/styles/components.css) holds all class hooks. Use the existing CSS variables (`--bg`, `--fg`, `--accent`, etc.) — **don't hard-code colors**.
 
-The floating [TweaksPanel](../src/tweaks-panel.tsx) (`Ctrl+Shift+T` or the palette icon in the top bar) toggles these `data-*` attributes on `<html>` at runtime, plus `data-endpoints`, which shows or hides REST endpoint references (a display preference, not an access control). Accent colors are OKLCH and can be overridden inline via `ACCENT_PALETTES` in [src/app.tsx](../src/app.tsx).
+The floating [TweaksPanel](../src/tweaks-panel.tsx) (`Ctrl+Shift+T` or the palette icon in the top bar) toggles these `data-*` attributes on `<html>` at runtime, plus `data-endpoints`, which shows or hides REST endpoint references (a display preference, not an access control). Accent colors are OKLCH and can be overridden inline via `ACCENT_PALETTES` in [src/lib/display-prefs.ts](../src/lib/display-prefs.ts).
 
 ## Conventions (must read)
 

@@ -1,5 +1,11 @@
 {
   "brand": {
     "name": "Flowatch"
+  },
+  "defaults": {
+    "look": "editorial",
+    "theme": "light",
+    "density": "regular",
+    "showEndpoints": true
   }
 }

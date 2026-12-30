@@ -29,8 +29,8 @@
 
 import React from "react";
 
-// `flowatch.<surface>.v1` convention (cf. flowatch.connections.v1 /
-// flowatch.tweaks.v1). Stores the DISMISSED VERSION STRING (not a boolean) so
+// `flowatch.<surface>.vN` convention (cf. flowatch.connections.v1 /
+// flowatch.tweaks.v2). Stores the DISMISSED VERSION STRING (not a boolean) so
 // the dismissal is version-specific: a later drift to a different version
 // re-shows the banner (AC #4).
 const DISMISS_STORAGE_KEY = "flowatch.version-banner-dismissed.v1";

@@ -93,7 +93,7 @@ The tweaks panel is a floating, dev-time design control surface. It is **always 
 
 | Export             | Purpose                                                                                   |
 | ------------------ | ----------------------------------------------------------------------------------------- |
-| `useTweaks(defaults)` | Hook that persists `{ look, theme, density, accent, showEndpoints }` to `localStorage` and returns `[state, setOne]`. |
+| `useTweaks(defaults)` | Hook over `{ look, theme, density, accent, showEndpoints }`: persists only the user's choices (`flowatch.tweaks.v2`) over the given defaults and returns `[state, setOne, reset]`. |
 | `TweaksPanel`      | The floating container, renders children inside a styled draggable panel.                  |
 | `TweakSection`     | Section header + grouped rows.                                                             |
 | `TweakRow`         | Single labeled row, inline or stacked.                                                     |

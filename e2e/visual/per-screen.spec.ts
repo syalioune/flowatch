@@ -461,13 +461,13 @@ for (const screen of SCREENS) {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.addInitScript(() => {
       try {
-        localStorage.removeItem("flowatch.tweaks.v1");
+        localStorage.removeItem("flowatch.tweaks.v2");
       } catch {}
     });
     await page.goto(screen.path);
 
     await page.evaluate(() => {
-      localStorage.removeItem("flowatch.tweaks.v1");
+      localStorage.removeItem("flowatch.tweaks.v2");
       document.documentElement.dataset.look = "editorial";
       document.documentElement.dataset.theme = "light";
       document.documentElement.dataset.density = "regular";

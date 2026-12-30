@@ -135,7 +135,7 @@ for (const combo of COMBOS) {
     // 3. Pin theming attributes deterministically (P-007) — never localStorage.
     await page.evaluate(
       ({ look, theme, density }: Pick<Combo, "look" | "theme" | "density">) => {
-        localStorage.removeItem("flowatch.tweaks.v1");
+        localStorage.removeItem("flowatch.tweaks.v2");
         document.documentElement.dataset.look = look;
         document.documentElement.dataset.theme = theme;
         document.documentElement.dataset.density = density;

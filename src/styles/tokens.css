@@ -15,7 +15,7 @@
  *   4. html[data-look="industrial"][data-theme="*"]  — industrial tokens
  *   5. html[data-density="*"]                         — density tokens
  *
- * Runtime override: src/app.tsx's ACCENT_PALETTES map sets `--accent`
+ * Runtime override: src/lib/display-prefs.ts's ACCENT_PALETTES map sets `--accent`
  * inline on <html>; that is a TS-side concern, not a token-file concern.
  */
 

@@ -113,10 +113,26 @@ docker run -p 5173:8080 -v "$PWD/brand:/usr/share/nginx/html/brand:ro" syalioune
 ```
 
 ```json
-{ "brand": { "name": "Acme Workflow" } }
+{
+  "brand": { "name": "Acme Workflow" },
+  "defaults": { "look": "editorial", "theme": "dark", "density": "regular", "showEndpoints": false }
+}
 ```
 
-`brand.name` is the only field today. It appears in the sidebar and in browser titles. Without the file, or if it cannot be read within one second, Flowatch starts with its defaults; problems other than a missing file are logged as a warning in the browser console.
+`brand.name` appears in the sidebar and in browser titles.
+
+`defaults` sets the display settings users start with. Each field is optional:
+
+| Field | Values | Built-in |
+|---|---|---|
+| `look` | `editorial`, `terminal`, `industrial` | `editorial` |
+| `theme` | `light`, `dark` | `light` |
+| `density` | `compact`, `regular`, `comfy` | `regular` |
+| `showEndpoints` | `true`, `false` (show the REST endpoint references) | `true` |
+
+A setting a user has changed stays theirs; the others follow your defaults, also when you change them later. One exception applies when upgrading from a version without `defaults`: that version did not record which settings a user had changed, so a saved setting equal to the built-in value follows your default. **Reset to defaults** in the Tweaks panel discards a user's choices. An invalid or unknown field is ignored with a warning in the browser console.
+
+Without the file, or if it cannot be read within one second, Flowatch starts with its defaults; problems other than a missing file are logged as a warning in the browser console.
 
 - nginx runs as uid 101, which needs read access to the directory and the file (for example `chmod 755` and `chmod 644`). If it cannot enter the directory, the file counts as missing and the defaults apply silently. If it can enter the directory but cannot read the file, nginx answers 403 and the browser console shows a warning.
 - The file is **public**: anyone who can open Flowatch can read it. Never put credentials in it.

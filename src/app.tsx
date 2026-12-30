@@ -13,7 +13,8 @@ import {
 } from "./components";
 import { VersionDriftBanner } from "./components/VersionDriftBanner";
 import { documentTitle } from "./lib/brand";
-import { applyEndpointVisibility } from "./lib/display-prefs";
+import { getDeploymentConfig } from "./lib/deployment-config";
+import { ACCENT_PALETTES, applyDisplayPrefs } from "./lib/display-prefs";
 import {
   installStrategyForActiveConnection,
   REOPEN_SETTINGS_AFTER_RELOAD_KEY,
@@ -30,6 +31,7 @@ import { OIDC_AUTH_CHANGED } from "./lib/oidc-accessor";
 import { useRouteMeta } from "./lib/route-meta";
 import { getActiveConnection } from "./lib/saved-connections";
 import { listShortcutsByCategory } from "./lib/shortcuts";
+import { BUILT_IN_TWEAKS } from "./lib/tweaks-storage";
 import "./lib/window-events";
 import {
   TweakButton,
@@ -41,21 +43,8 @@ import {
   useTweaks,
 } from "./tweaks-panel";
 
-export const TWEAK_DEFAULTS = {
-  look: "editorial",
-  theme: "light",
-  density: "regular",
-  accent: "default",
-  showEndpoints: true,
-};
-
-const ACCENT_PALETTES = {
-  default: { name: "Default", hue: null },
-  cobalt: { name: "Cobalt", light: "oklch(52% 0.18 250)", dark: "oklch(72% 0.18 250)" },
-  emerald: { name: "Emerald", light: "oklch(54% 0.15 155)", dark: "oklch(72% 0.15 155)" },
-  amber: { name: "Amber", light: "oklch(62% 0.16 60)", dark: "oklch(78% 0.16 60)" },
-  magenta: { name: "Magenta", light: "oklch(54% 0.20 340)", dark: "oklch(72% 0.20 340)" },
-};
+/** The built-in values; the deployment's defaults are applied inside App. */
+export const TWEAK_DEFAULTS = BUILT_IN_TWEAKS;
 
 const QUICK_JUMP: ReadonlyArray<{ label: string; path: string }> = [
   { label: "Dashboard", path: "/" },
@@ -89,7 +78,10 @@ interface AppConnectionState {
 const DEFAULT_TENANT: Tenant = { id: "", name: "All tenants" };
 
 function App() {
-  const [t, setTweak] = useTweaks(TWEAK_DEFAULTS);
+  const [t, setTweak, resetTweaks] = useTweaks({
+    ...TWEAK_DEFAULTS,
+    ...getDeploymentConfig().defaults,
+  });
   const meta = useRouteMeta();
   const router = useRouter();
   const [inspectorOpen, setInspectorOpen] = React.useState(false);
@@ -130,22 +122,13 @@ function App() {
   }, [meta.title]);
 
   React.useEffect(() => {
-    document.documentElement.dataset.look = t.look as string;
-    document.documentElement.dataset.theme = t.theme as string;
-    document.documentElement.dataset.density = t.density as string;
-    applyEndpointVisibility(t.showEndpoints);
-    const a = (
-      ACCENT_PALETTES as Record<
-        string,
-        { name: string; hue?: null } | { name: string; light: string; dark: string }
-      >
-    )[t.accent as string];
-    if (a && "light" in a) {
-      const c = t.theme === "dark" ? a.dark : a.light;
-      document.documentElement.style.setProperty("--accent", c);
-    } else {
-      document.documentElement.style.removeProperty("--accent");
-    }
+    applyDisplayPrefs({
+      look: t.look,
+      theme: t.theme,
+      density: t.density,
+      accent: t.accent,
+      showEndpoints: t.showEndpoints,
+    });
   }, [t.look, t.theme, t.density, t.accent, t.showEndpoints]);
 
   // Sequence guard: each probe() bumps the counter; commits to `setConn`
@@ -497,7 +480,7 @@ function App() {
         tenant={tenant}
         tenants={tenants}
         onTenant={cycleTenant}
-        theme={t.theme as "light" | "dark"}
+        theme={t.theme}
         onTheme={(v) => setTweak("theme", v)}
         onInspector={() => setInspectorOpen(!inspectorOpen)}
         inspectorOpen={inspectorOpen}
@@ -567,13 +550,14 @@ function App() {
             onChange={(v) => setTweak("accent", v)}
           />
         </TweakSection>
+        <TweakButton label="Reset to defaults" onClick={resetTweaks} secondary />
         <TweakSection label="Quick jump">
           <QuickJumpRow />
         </TweakSection>
         <TweakSection label="API">
           <TweakToggle
             label="Show endpoints"
-            value={t.showEndpoints !== false}
+            value={t.showEndpoints}
             onChange={(v) => setTweak("showEndpoints", v)}
           />
           <TweakButton label="Open Inspector" onClick={() => setInspectorOpen(true)} />
