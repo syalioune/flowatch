@@ -8,6 +8,7 @@ import { ConnectionSwitch } from "./components/ConnectionSwitch";
 import { ManageConnectionsPanel } from "./components/ManageConnectionsPanel";
 import type { AuthStrategyKind } from "./lib/auth-strategy-config";
 import { buildCurlCommand, CURL_MULTIPART, CURL_UNSERIALIZABLE } from "./lib/curl";
+import { getDeploymentConfig } from "./lib/deployment-config";
 import { errorStatus } from "./lib/error";
 import {
   activeAuthKind,
@@ -233,15 +234,20 @@ const Mark = () => (
   </svg>
 );
 
-const Logo = () => (
-  <div className="brand">
-    <div className="brand-mark">
-      <Mark />
+export const Logo = () => {
+  const { name } = getDeploymentConfig().brand;
+  return (
+    <div className="brand">
+      <div className="brand-mark">
+        <Mark />
+      </div>
+      <div className="brand-name" title={name}>
+        {name}
+      </div>
+      <div className="brand-tag">v1.0.0</div>
     </div>
-    <div className="brand-name">Flowatch</div>
-    <div className="brand-tag">v1.0.0</div>
-  </div>
-);
+  );
+};
 
 interface EndpointChipProps {
   method: string;

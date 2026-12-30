@@ -104,9 +104,32 @@ Notes:
 - **The key is a gateway credential.** It is stored in plaintext in the browser's `localStorage`, like the Basic password. It is shown as `***` in the API Inspector, but **"Copy as curl" puts the real key in the clipboard**, as it does for the Basic password or Bearer/OIDC token. Treat a copied command as a secret.
 - **Origin rule:** the key is sent only to the origin (scheme, host and port) of the connection that owns it, i.e. that connection's saved base URL. A request to any other origin goes out without the key header, and "Copy as curl" leaves the key out for it. The connection **Test** button sends the tested connection's own key to the tested URL. "Copy as curl" always uses the active connection's key, so a logged call of another connection on the same origin gets that key, not the one it was sent with. A new URL on the active connection applies at once. A Bearer or OIDC token in a copied command follows the same rule: for a call to another origin, or when there is no valid token, the command carries a placeholder and no API key, and a warning says why. The rule applies to the URL Flowatch requests; it does not cover HTTP redirects returned by the engine or gateway.
 
+## Deployment configuration
+
+The published image reads `/brand/flowatch.config.json` when the app starts. Mount a directory at `/usr/share/nginx/html/brand` to replace it, then reload the page; no rebuild or restart is needed:
+
+```bash
+docker run -p 5173:8080 -v "$PWD/brand:/usr/share/nginx/html/brand:ro" syalioune/flowatch
+```
+
+```json
+{ "brand": { "name": "Acme Workflow" } }
+```
+
+`brand.name` is the only field today. It appears in the sidebar and in browser titles. Without the file, or if it cannot be read within one second, Flowatch starts with its defaults; problems other than a missing file are logged as a warning in the browser console.
+
+- nginx runs as uid 101, which needs read access to the directory and the file (for example `chmod 755` and `chmod 644`). If it cannot enter the directory, the file counts as missing and the defaults apply silently. If it can enter the directory but cannot read the file, nginx answers 403 and the browser console shows a warning.
+- The file is **public**: anyone who can open Flowatch can read it. Never put credentials in it.
+
 ## Production deployment
 
-There is no committed production Dockerfile or CI pipeline. To deploy:
+The repository's [Dockerfile](../Dockerfile) builds the app and serves it with nginx on port 8080, as a non-root user. CI publishes that image as `syalioune/flowatch` on Docker Hub and `ghcr.io/syalioune/flowatch`:
+
+```bash
+docker run -p 5173:8080 syalioune/flowatch
+```
+
+The engine requirement and the connection setup in steps 3 and 4 below apply to the image too. To host the static files yourself instead:
 
 1. `npm install && npm run build` — produces `dist/`.
 2. Serve `dist/` as static files behind any HTTP server (nginx, Cloudflare Pages, S3+CloudFront, etc.).

@@ -142,6 +142,11 @@ for (const look of LOOKS) {
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.goto("/");
 
+        // The first render waits for the deployment configuration (Story 41.2).
+        // Pin the attributes only once the app is mounted, or its theme effect
+        // overwrites them.
+        await expect(page.locator(".kpi")).toHaveCount(4);
+
         // 2. Pin theming attributes deterministically (do NOT depend on
         //    TweaksPanel + localStorage). Also clear the inline --accent
         //    override that may have been set by TWEAK_DEFAULTS / a prior

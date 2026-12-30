@@ -523,8 +523,15 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      # Before Trivy, so that a new CVE does not hide this result.
+      - name: Check how the image serves the deployment configuration
+        id: brand-image
+        run: bash scripts/ci/check-image-brand.sh flowatch:scan
+
       - name: Run Trivy vulnerability scan
         id: trivy
+        # Also after a failed configuration check, so both results are reported.
+        if: ${{ !cancelled() && steps.build-local.outcome == 'success' }}
         uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
         with:
           image-ref: flowatch:scan
@@ -578,6 +585,7 @@ jobs:
               echo "- Mode: build + push"
               echo "- Platforms: linux/amd64, linux/arm64"
             fi
+            echo "- Deployment configuration check: ${{ steps.brand-image.outcome }}"
             echo "- Trivy scan: ${{ steps.trivy.outcome }} (severity gate: CRITICAL,HIGH; ignore-unfixed: true)"
             echo "- SARIF: uploaded to Security tab (category: trivy-image)"
             echo "- Tags:"
