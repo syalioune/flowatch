@@ -128,6 +128,9 @@ for (const combo of COMBOS) {
     // 2. Fixed 1440×900 viewport (AC-1 — do NOT inherit the donor's 1280×800).
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
+    // The first render waits for the deployment configuration, and the app's
+    // theme effect would overwrite attributes pinned before it has run.
+    await expect(page.locator(".kpi")).toHaveCount(4);
 
     // 3. Pin theming attributes deterministically (P-007) — never localStorage.
     await page.evaluate(

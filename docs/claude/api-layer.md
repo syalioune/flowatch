@@ -2,7 +2,7 @@
 
 ## API layer — single request() funnel
 
-[src/api.ts](../../src/api.ts) is a thin wrapper around `fetch()`. Every JSON endpoint method goes through a single `request(method, path, { params, body, base, raw, asResponse, signal, apiKey })` function that adds the headers of the active auth strategy and the optional API key, logs the call, and parses the response. Multipart uploads go through `multipartFetch()` in the same file, with the same headers and logging. Errors propagate to the caller — there is no offline fallback. `{ asResponse: true }` short-circuits the parse step and returns the raw `Response` so binary callers (e.g. `api.getDeploymentResource`) can pick `.blob()` / `.arrayBuffer()`; mutually exclusive with `raw`.
+[src/api.ts](../../src/api.ts) is a thin wrapper around `fetch()`. Every JSON endpoint method goes through a single `request(method, path, { params, body, base, raw, asResponse, signal, apiKey })` function that adds the headers of the active auth strategy and the optional API key, logs the call, and parses the response. Multipart uploads go through `multipartFetch()` in the same file, with the same headers and logging. Errors propagate to the caller — there is no offline fallback. `{ asResponse: true }` short-circuits the parse step and returns the raw `Response` so binary callers (e.g. `api.getDeploymentResource`) can pick `.blob()` / `.arrayBuffer()`; mutually exclusive with `raw`. The one `fetch()` outside it is `loadDeploymentConfig()` ([src/lib/deployment-config.ts](../../src/lib/deployment-config.ts)), which loads Flowatch's own same-origin configuration file, not a Flowable endpoint (documented `p-001-allow`).
 
 Two important details:
 

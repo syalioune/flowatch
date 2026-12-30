@@ -11,6 +11,8 @@ import { expect, test } from "@playwright/test";
 test.describe("Story 18.4 — cheatsheet modal", () => {
   test("? opens the cheatsheet modal", async ({ page }) => {
     await page.goto("/");
+    // The app mounts after the deployment configuration is loaded (Story 41.2).
+    await expect(page.locator(".brand")).toBeVisible();
     await page.waitForLoadState("networkidle").catch(() => {});
     await expect(page.getByTestId("cheatsheet-modal")).toBeHidden();
     // Make sure body has focus (not the search input).
@@ -25,6 +27,8 @@ test.describe("Story 18.4 — cheatsheet modal", () => {
 
   test("Escape closes the cheatsheet", async ({ page }) => {
     await page.goto("/");
+    // The app mounts after the deployment configuration is loaded (Story 41.2).
+    await expect(page.locator(".brand")).toBeVisible();
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press("Shift+/");
     await expect(page.getByTestId("cheatsheet-modal")).toBeVisible();
@@ -34,6 +38,8 @@ test.describe("Story 18.4 — cheatsheet modal", () => {
 
   test("? while focused in an input does NOT open the cheatsheet", async ({ page }) => {
     await page.goto("/");
+    // The app mounts after the deployment configuration is loaded (Story 41.2).
+    await expect(page.locator(".brand")).toBeVisible();
     await expect(page.getByTestId("cheatsheet-modal")).toBeHidden();
     const search = page.locator(".topbar .search input");
     await search.focus();
@@ -43,6 +49,8 @@ test.describe("Story 18.4 — cheatsheet modal", () => {
 
   test("cheatsheet renders all registry sections", async ({ page }) => {
     await page.goto("/");
+    // The app mounts after the deployment configuration is loaded (Story 41.2).
+    await expect(page.locator(".brand")).toBeVisible();
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press("Shift+/");
     await expect(page.getByTestId("cheatsheet-section-navigation")).toBeVisible();
@@ -57,6 +65,8 @@ test.describe("Story 18.4 — cheatsheet modal", () => {
 test.describe("Story 18.4 — g-prefix nav chord", () => {
   test("g d navigates to Dashboard", async ({ page }) => {
     await page.goto("/deployments");
+    // The app mounts after the deployment configuration is loaded (Story 41.2).
+    await expect(page.locator(".brand")).toBeVisible();
     await page.waitForLoadState("networkidle").catch(() => {});
     // The g-chord keydown listener attaches in an App-level useEffect — wait for
     // the sidebar to be mounted (proves the effect has run) before firing keys,
@@ -73,6 +83,8 @@ test.describe("Story 18.4 — g-prefix nav chord", () => {
 
   test("g i navigates to Instances", async ({ page }) => {
     await page.goto("/");
+    // The app mounts after the deployment configuration is loaded (Story 41.2).
+    await expect(page.locator(".brand")).toBeVisible();
     await page.waitForLoadState("networkidle").catch(() => {});
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press("g");
@@ -82,6 +94,8 @@ test.describe("Story 18.4 — g-prefix nav chord", () => {
 
   test("g t navigates to Tasks", async ({ page }) => {
     await page.goto("/");
+    // The app mounts after the deployment configuration is loaded (Story 41.2).
+    await expect(page.locator(".brand")).toBeVisible();
     await page.waitForLoadState("networkidle").catch(() => {});
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press("g");
@@ -93,6 +107,8 @@ test.describe("Story 18.4 — g-prefix nav chord", () => {
 
   test("g d while focused in input does NOT navigate", async ({ page }) => {
     await page.goto("/deployments");
+    // The app mounts after the deployment configuration is loaded (Story 41.2).
+    await expect(page.locator(".brand")).toBeVisible();
     await page.waitForLoadState("networkidle").catch(() => {});
     const search = page.locator(".topbar .search input");
     await search.focus();

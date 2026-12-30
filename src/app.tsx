@@ -12,6 +12,7 @@ import {
   Topbar,
 } from "./components";
 import { VersionDriftBanner } from "./components/VersionDriftBanner";
+import { documentTitle } from "./lib/brand";
 import { applyEndpointVisibility } from "./lib/display-prefs";
 import {
   installStrategyForActiveConnection,
@@ -125,7 +126,7 @@ function App() {
   }, []);
 
   React.useEffect(() => {
-    document.title = meta.title ? `${meta.title} · Flowatch` : "Flowatch";
+    document.title = documentTitle(meta.title);
   }, [meta.title]);
 
   React.useEffect(() => {

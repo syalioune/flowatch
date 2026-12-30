@@ -19,7 +19,7 @@ Flowatch is a **single-package React + Vite SPA**. There is no backend of its ow
 │   ├── components/               # Reusable UI primitives (post-bootstrap)
 │   ├── styles.css                # Single stylesheet, all themed via CSS variables
 │   └── ...
-├── public/                       # Static assets served verbatim by Vite (TBD)
+├── public/                       # Static files copied verbatim into the build (deployment configuration)
 ├── branding/                     # Logo SVGs (mark, lockup, favicon)
 ├── bruno/                        # Bruno API collection for the Flowable REST API
 ├── docker/                       # nginx SPA config for the published image (nginx-spa.conf.template)

@@ -68,3 +68,5 @@ secret:
       match: "fixture-api-key"
     - name: "Test-fixture edited API key for origin-scoping Vitest (Story 40.11)"
       match: "fixture-api-key-2"
+    - name: "Test-fixture Bearer token for deployment-configuration E2E (Story 41.2)"
+      match: "e2e-dummy-token"

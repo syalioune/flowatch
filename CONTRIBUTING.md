@@ -96,7 +96,7 @@ Run the check locally:
 npm run check:p-001
 ```
 
-The script greps for `fetch(` in `src/**/*.ts(x)`, allowlists `src/api.ts`, and ignores any line carrying a `p-001-allow` comment. The escape-hatch comment is only acceptable when the `fetch(` token is inside a **string literal** (the canonical example is `buildFetchSnippet`'s template literal in `src/components.tsx` — the snippet text shown in the Inspector's "Try it" tab) or JSX text content (the "fetch()" tab label). Both `// p-001-allow` (JS context) and `{/* p-001-allow */}` (JSX text context) are accepted. Adding the comment to bypass enforcement on an actual `fetch()` call is grounds for a code-review block.
+The script greps for `fetch(` in `src/**/*.ts(x)`, allowlists `src/api.ts`, and ignores any line carrying a `p-001-allow` comment. The escape-hatch comment is only acceptable when the `fetch(` token is inside a **string literal** (the canonical example is `buildFetchSnippet`'s template literal in `src/components.tsx` — the snippet text shown in the Inspector's "Try it" tab) or JSX text content (the "fetch()" tab label). Both `// p-001-allow` (JS context) and `{/* p-001-allow */}` (JSX text context) are accepted. Adding the comment to bypass enforcement on an actual `fetch()` call is grounds for a code-review block, with one documented exception: `loadDeploymentConfig()` in [src/lib/deployment-config.ts](src/lib/deployment-config.ts). It loads Flowatch's own static file `/brand/flowatch.config.json` from the same origin. That is not a Flowable call, so it does not appear in the Inspector.
 
 Failing CI output looks like:
 

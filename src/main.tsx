@@ -2,6 +2,7 @@
 
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import ReactDOM from "react-dom/client";
+import { loadDeploymentConfig } from "./lib/deployment-config";
 import { onRouterLoad } from "./lib/filters/list-loader";
 import { installStrategyForActiveConnection } from "./lib/install-auth-strategy";
 import { resolveOidcProviderConfig } from "./lib/oidc-accessor";
@@ -77,12 +78,19 @@ if (persistedActiveId) {
 // effect + SAVED_CONNECTIONS_CHANGED listener still handle runtime switches.
 installStrategyForActiveConnection();
 
-const tree = <RouterProvider router={router} />;
-const oidcCfg = resolveOidcProviderConfig();
-if (oidcCfg) {
-  import("./lib/oidc-provider").then(({ renderWithOidc }) => {
-    renderWithOidc(rootEl, tree, oidcCfg);
-  });
-} else {
-  ReactDOM.createRoot(rootEl).render(tree);
+// The first render waits for the deployment configuration (Story 41.2), at most
+// one second, so the brand never changes on screen. No top-level await: the
+// default build target rejects it.
+async function render(el: HTMLElement) {
+  await loadDeploymentConfig();
+  const tree = <RouterProvider router={router} />;
+  const oidcCfg = resolveOidcProviderConfig();
+  if (oidcCfg) {
+    const { renderWithOidc } = await import("./lib/oidc-provider");
+    renderWithOidc(el, tree, oidcCfg);
+  } else {
+    ReactDOM.createRoot(el).render(tree);
+  }
 }
+
+void render(rootEl);

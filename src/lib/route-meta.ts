@@ -10,6 +10,7 @@
  */
 
 import { useRouterState } from "@tanstack/react-router";
+import { getDeploymentConfig } from "./deployment-config";
 
 export interface RouteEndpoint {
   method: "GET" | "POST" | "PUT" | "DELETE";
@@ -31,8 +32,8 @@ declare module "@tanstack/react-router" {
 
 /**
  * Read the deepest active route's staticData. Detail routes (e.g. /tasks/$id)
- * shadow their list parent — the deepest match wins. Falls back to "Flowatch"
- * / [] when no match defines a title or endpoints.
+ * shadow their list parent — the deepest match wins. Falls back to the
+ * configured product name / [] when no match defines a title or endpoints.
  */
 export function useRouteMeta(): RouteMeta {
   return useRouterState({
@@ -40,7 +41,7 @@ export function useRouteMeta(): RouteMeta {
       const deepest = s.matches[s.matches.length - 1];
       const sd = deepest?.staticData;
       return {
-        title: sd?.title ?? "Flowatch",
+        title: sd?.title ?? getDeploymentConfig().brand.name,
         endpoints: sd?.endpoints ?? [],
       };
     },

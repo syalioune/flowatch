@@ -14,6 +14,8 @@ test.describe("Story 17.2 — TweaksPanel shortcut + palette button", () => {
 
   test("Ctrl+Shift+T toggles the panel", async ({ page }) => {
     await page.goto("/");
+    // The app mounts after the deployment configuration is loaded (Story 41.2).
+    await expect(page.locator(".brand")).toBeVisible();
     await page.evaluate(() => localStorage.removeItem("flowatch.tweaks.v1"));
     await expect(page.getByTestId("tweaks-panel")).toBeHidden();
     await page.keyboard.press("Control+Shift+T");
@@ -30,6 +32,8 @@ test.describe("Story 17.2 — TweaksPanel shortcut + palette button", () => {
     // by the panel's drag handle.
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
+    // The app mounts after the deployment configuration is loaded (Story 41.2).
+    await expect(page.locator(".brand")).toBeVisible();
     await page.evaluate(() => localStorage.removeItem("flowatch.tweaks.v1"));
     await expect(page.getByTestId("tweaks-panel")).toBeHidden();
     await page.getByTestId("tweaks-toggle").click();
@@ -40,6 +44,8 @@ test.describe("Story 17.2 — TweaksPanel shortcut + palette button", () => {
 
   test("Ctrl+Shift+T is suppressed when typing in the global search", async ({ page }) => {
     await page.goto("/");
+    // The app mounts after the deployment configuration is loaded (Story 41.2).
+    await expect(page.locator(".brand")).toBeVisible();
     await page.evaluate(() => localStorage.removeItem("flowatch.tweaks.v1"));
     const search = page.locator(".topbar .search input");
     await search.focus();
@@ -62,6 +68,8 @@ test.describe("Story 17.2 — TweaksPanel shortcut + palette button", () => {
     // The TweakRadio click path is exercised by the topbar-tweaks-button
     // Vitest test + manual operator use.
     await page.goto("/");
+    // The app mounts after the deployment configuration is loaded (Story 41.2).
+    await expect(page.locator(".brand")).toBeVisible();
     await page.evaluate(() => {
       localStorage.setItem(
         "flowatch.tweaks.v1",
@@ -74,16 +82,22 @@ test.describe("Story 17.2 — TweaksPanel shortcut + palette button", () => {
       );
     });
     await page.reload();
+    // The app mounts after the deployment configuration is loaded (Story 41.2).
+    await expect(page.locator(".brand")).toBeVisible();
     const dataLook = await page.evaluate(() => document.documentElement.dataset.look);
     expect(dataLook).toBe("industrial");
   });
 
   test("panel open/closed state does NOT persist across reload (ephemeral)", async ({ page }) => {
     await page.goto("/");
+    // The app mounts after the deployment configuration is loaded (Story 41.2).
+    await expect(page.locator(".brand")).toBeVisible();
     await page.evaluate(() => localStorage.removeItem("flowatch.tweaks.v1"));
     await page.getByTestId("tweaks-toggle").click();
     await expect(page.getByTestId("tweaks-panel")).toBeVisible();
     await page.reload();
+    // The app mounts after the deployment configuration is loaded (Story 41.2).
+    await expect(page.locator(".brand")).toBeVisible();
     await expect(page.getByTestId("tweaks-panel")).toBeHidden();
   });
 });

@@ -28,3 +28,11 @@ html[data-endpoints="hidden"] .endpoint-caption-text,
 html[data-endpoints="hidden"] .endpoint-block {
   display: none;
 }
+
+/* Story 41.2 (FR-66): a long product name stays on one line in the sidebar. */
+.brand-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

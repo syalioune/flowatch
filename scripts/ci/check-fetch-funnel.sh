@@ -22,9 +22,12 @@
 #   - Append `// p-001-allow` (or `{/* p-001-allow */}` in JSX-text
 #     contexts where // comments are not legal) on the same line as the
 #     `fetch(` token. The script matches the substring `p-001-allow`, so
-#     both comment styles work. The only legitimate uses today are
-#     `buildFetchSnippet`'s template literal (string content, not a call)
-#     and the "fetch()" tab label in the Inspector (JSX text content).
+#     both comment styles work. The legitimate uses today are
+#     `buildFetchSnippet`'s template literal (string content, not a call),
+#     the "fetch()" tab label in the Inspector (JSX text content), and ONE
+#     real call: src/lib/deployment-config.ts loads Flowatch's own
+#     same-origin static file (not a Flowable call, absent from the
+#     Inspector). Any other marker on a real call blocks the review.
 #
 # Exit codes:
 #   0 — no violations
