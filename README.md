@@ -66,6 +66,8 @@ Or bring up the SPA image alongside the bundled engine stack via the `flowatch` 
 
 The image carries only the static SPA bundle and a tiny nginx — no Node, no JRE. **Runs as non-root** (`uid 101`, `nginx`) and listens on the **unprivileged port 8080**, so it drops cleanly into Kubernetes restricted-baseline policies and can run with all Linux capabilities dropped. CPU/RAM at idle: <5 MB / <50 m-cpu.
 
+**Make it yours.** From version 1.1.0, you can set your company's name, logo and colours, and the display settings users start with, by mounting one configuration file. No rebuild is needed. See [Branding and display defaults](docs/deployment-guide.md#branding-and-display-defaults).
+
 ## Quick start
 
 ```bash
@@ -127,7 +129,14 @@ The sidebar footer shows a connection pill: **green** = engine reachable, **red*
 | `make engine-health`  | `curl -u rest-admin:test …/management/engine` | Hit the Flowable management endpoint            |
 | `make clean`          | `rm -rf node_modules dist`               | Remove `node_modules/` and `dist/`                    |
 
-No test suite, linter, or formatter is configured yet.
+Quality checks run through `npm`:
+
+| Command             | What it does                                                        |
+| ------------------- | ------------------------------------------------------------------- |
+| `npm run typecheck` | TypeScript type check                                               |
+| `npm run check`     | Biome lint + format check (`npm run format` rewrites)               |
+| `npm test`          | Vitest unit (jsdom) and browser (Chromium) tests                    |
+| `npm run e2e`       | Playwright end-to-end tests against the live Docker stack           |
 
 ## Where to read next
 
@@ -137,7 +146,8 @@ No test suite, linter, or formatter is configured yet.
 | Architecture, request flow, theming layers  | [docs/architecture.md](docs/architecture.md)         |
 | Local setup & build details                 | [docs/development-guide.md](docs/development-guide.md) |
 | Docker stack & native Flowable CORS         | [docs/deployment-guide.md](docs/deployment-guide.md) |
-| Flowable REST wrappers exported by `api.js` | [docs/api-contracts.md](docs/api-contracts.md)       |
+| Company branding & display defaults         | [docs/deployment-guide.md](docs/deployment-guide.md#branding-and-display-defaults) |
+| Flowable REST wrappers exported by `api.ts` | [docs/api-contracts.md](docs/api-contracts.md)       |
 
 The full doc index lives at [docs/index.md](docs/index.md).
 
@@ -151,7 +161,7 @@ The [docs/](docs/) folder is the public source of truth; PRD / architecture / ep
 
 ## AI-assisted development
 
-Flowatch is built openly with AI as a first-class collaborator. Treat that as a feature, not a disclaimer: it's how a single maintainer can deliver Flowable-grade scope on a community budget. See [docs/claude-code-token-metrics.md](docs/claude-code-token-metrics.md) for the full token-usage breakdown across the road to v1.0.0. Every commit is human-reviewed and the maintainer (`Signed-off-by: Alioune SY`) carries the DCO; an `Co-Authored-By: Claude Opus 4.x` trailer is appended whenever an agent materially co-wrote the change.
+Flowatch is built openly with AI as a first-class collaborator. Treat that as a feature, not a disclaimer: it's how a single maintainer can deliver Flowable-grade scope on a community budget. See [docs/claude-code-token-metrics.md](docs/claude-code-token-metrics.md) for the full token-usage breakdown across the road to v1.0.0. Every commit is human-reviewed and the maintainer (`Signed-off-by: Alioune SY`) carries the DCO; a `Co-Authored-By: Claude …` trailer is appended whenever an agent materially co-wrote the change.
 
 **Tools the project uses:**
 

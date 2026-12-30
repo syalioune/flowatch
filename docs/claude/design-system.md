@@ -8,11 +8,18 @@ The stylesheet lives under [src/styles/](../../src/styles/) — six files: [toke
 - `data-theme="light|dark"` — background/foreground swap
 - `data-density="compact|regular|comfy"` — row heights and paddings
 
-Each combination defines its own `:root` block of CSS variables (`--bg`, `--fg`, `--accent`, `--font-display`, etc.). Components reference these vars exclusively — never hard-code colors.
+[tokens.css](../../src/styles/tokens.css) defines the CSS variables (`--bg`, `--fg`, `--accent`, `--font-display`, etc.): colours per look × theme, row heights and paddings per density. Components reference these vars exclusively — never hard-code colors.
 
 The [TweaksPanel](../../src/tweaks-panel.tsx) (Ctrl+Shift+T or palette icon) is a floating dev-time control that mutates these data attributes. It communicates with [app.tsx](../../src/app.tsx) via `window.postMessage({ type: "__activate_edit_mode" })`.
 
-Accent colors use OKLCH and can be overridden at runtime via the `ACCENT_PALETTES` map in [display-prefs.ts](../../src/lib/display-prefs.ts), which sets `--accent` inline on `<html>`.
+Accent colors use OKLCH and can be overridden at runtime via the `ACCENT_PALETTES` map in [display-prefs.ts](../../src/lib/display-prefs.ts), which sets `--accent` inline on `<html>` together with `data-accent`.
+
+**Company accent and page background (Stories 41.5 and 41.7).** A deployment can set `brand.accent` and `brand.background` in `flowatch.config.json` (field reference: [deployment guide](../deployment-guide.md#branding-and-display-defaults)). [brand-accent.ts](../../src/lib/brand-accent.ts) and [brand-background.ts](../../src/lib/brand-background.ts) each write one stylesheet before the first render, not inline styles, so the values follow `data-look` / `data-theme`:
+
+- `<style id="brand-accent">` sets `--accent`, `--accent-soft` and, when `on` is given, `--accent-fg`. Its selectors carry `:not([data-accent])`, so the precedence is: user palette, else company accent, else the look's accent.
+- `<style id="brand-background">` sets `--bg`, `--bg-elev`, `--bg-sunken`, `--bg-hover`, `--line` and `--line-strong`, derived from the configured colour. A user palette does not switch it off.
+
+Both need the look's own colours in TypeScript: `LOOK_COLORS` in [look-colors.ts](../../src/lib/look-colors.ts), which a test keeps equal to `tokens.css`. Change both together. Contrast is computed in [contrast.ts](../../src/lib/contrast.ts); a pair below 4.5:1 logs a console warning and the colour is still applied.
 
 ## Pattern P-007 — Theming hooks
 
