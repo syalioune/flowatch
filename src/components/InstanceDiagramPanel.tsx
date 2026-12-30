@@ -56,6 +56,7 @@ import { Icon } from "../components";
 import { EmptyState, getEmptyState } from "../lib/empty-states";
 import { ErrorBox } from "../lib/error-box";
 import { useApi } from "../lib/useApi";
+import { EndpointCaption } from "./EndpointCaption";
 
 // @migration-any: bpmn-js DI services and the NavigatedViewer instance
 // itself are dynamic. Per ADR-001, the modeler/viewer files are the
@@ -335,12 +336,7 @@ export function InstanceDiagramPanel({ instanceId }: Props) {
             </span>
           </span>
         )}
-        <span
-          className="mono mute"
-          style={{ marginLeft: "auto", fontSize: 10, color: "var(--fg-mute)" }}
-        >
-          GET /repository/process-definitions/{"{id}"}/resourcedata
-        </span>
+        <EndpointCaption>GET /repository/process-definitions/{"{id}"}/resourcedata</EndpointCaption>
         <button
           type="button"
           className="icon-btn"

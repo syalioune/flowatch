@@ -396,11 +396,6 @@
 .hd-gap {
   margin-left: 8px;
 }
-.hd-endpoint {
-  margin-left: auto;
-  font-size: 10px;
-  color: var(--fg-mute);
-}
 .cap-note {
   font-size: 11px;
   padding: 8px 0;

@@ -426,6 +426,7 @@ export function TweakToggle({ label, value, onChange }: TweakToggleProps) {
         data-on={value ? "1" : "0"}
         role="switch"
         aria-checked={!!value}
+        aria-label={label}
         onClick={() => onChange(!value)}
       >
         <i />

@@ -1211,7 +1211,7 @@ export const PageHead = ({ title, subtitle, actions }: PageHeadProps) => {
         <h1 className="page-title">{title}</h1>
         {subtitle && <div className="page-sub">{subtitle}</div>}
         {meta.endpoints.length > 0 && (
-          <div style={{ marginTop: 10 }}>
+          <div className="page-head-endpoints">
             <EndpointRow items={meta.endpoints} onOpenInspector={openInspector} />
           </div>
         )}

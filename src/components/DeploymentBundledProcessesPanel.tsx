@@ -17,6 +17,7 @@ import { Icon } from "../components";
 import { ErrorBox } from "../lib/error-box";
 import { TableSkeleton } from "../lib/table-skeleton";
 import { useApi } from "../lib/useApi";
+import { EndpointCaption } from "./EndpointCaption";
 
 interface Props {
   deploymentId: string;
@@ -45,12 +46,9 @@ export function DeploymentBundledProcessesPanel({ deploymentId }: Props) {
     >
       <div className="panel-hd">
         <span className="panel-title">Bundled processes</span>
-        <span
-          className="mono mute"
-          style={{ marginLeft: "auto", fontSize: 10, color: "var(--fg-mute)" }}
-        >
+        <EndpointCaption>
           GET /repository/process-definitions?deploymentId={deploymentId}
-        </span>
+        </EndpointCaption>
         <button
           type="button"
           className="icon-btn"

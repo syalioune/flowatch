@@ -164,7 +164,7 @@ export const InstanceFilterPanel: React.FC<InstanceFilterPanelProps> = ({
         disabledReason={
           historic || d.finishedAfter || d.finishedBefore
             ? null
-            : 'Only for status "Completed" or "All" (history endpoint).'
+            : 'Only for status "Completed" or "All".'
         }
         hint="Local time"
       />

@@ -12,6 +12,7 @@ import {
   Topbar,
 } from "./components";
 import { VersionDriftBanner } from "./components/VersionDriftBanner";
+import { applyEndpointVisibility } from "./lib/display-prefs";
 import {
   installStrategyForActiveConnection,
   REOPEN_SETTINGS_AFTER_RELOAD_KEY,
@@ -35,14 +36,16 @@ import {
   TweakSection,
   TweakSelect,
   TweaksPanel,
+  TweakToggle,
   useTweaks,
 } from "./tweaks-panel";
 
-const TWEAK_DEFAULTS = {
+export const TWEAK_DEFAULTS = {
   look: "editorial",
   theme: "light",
   density: "regular",
   accent: "default",
+  showEndpoints: true,
 };
 
 const ACCENT_PALETTES = {
@@ -129,6 +132,7 @@ function App() {
     document.documentElement.dataset.look = t.look as string;
     document.documentElement.dataset.theme = t.theme as string;
     document.documentElement.dataset.density = t.density as string;
+    applyEndpointVisibility(t.showEndpoints);
     const a = (
       ACCENT_PALETTES as Record<
         string,
@@ -141,7 +145,7 @@ function App() {
     } else {
       document.documentElement.style.removeProperty("--accent");
     }
-  }, [t.look, t.theme, t.density, t.accent]);
+  }, [t.look, t.theme, t.density, t.accent, t.showEndpoints]);
 
   // Sequence guard: each probe() bumps the counter; commits to `setConn`
   // only when the in-flight call's sequence still matches `latest`. Prevents
@@ -566,6 +570,11 @@ function App() {
           <QuickJumpRow />
         </TweakSection>
         <TweakSection label="API">
+          <TweakToggle
+            label="Show endpoints"
+            value={t.showEndpoints !== false}
+            onChange={(v) => setTweak("showEndpoints", v)}
+          />
           <TweakButton label="Open Inspector" onClick={() => setInspectorOpen(true)} />
           <TweakButton
             label="Configure connection…"

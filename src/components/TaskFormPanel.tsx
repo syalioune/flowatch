@@ -37,6 +37,7 @@ import { ErrorBox } from "../lib/error-box";
 import { NAV_INVALIDATE_COUNTS } from "../lib/nav-events";
 import { TableSkeleton } from "../lib/table-skeleton";
 import { useApi } from "../lib/useApi";
+import { EndpointCaption } from "./EndpointCaption";
 
 // Story 29.1 (FR-23): discriminator over the `getTaskForm` payload. A modern
 // `@bpmn-io/form-js` definition carries a `components` array (the form-js
@@ -461,12 +462,7 @@ export function TaskFormPanel({ taskId, task, onSubmitted }: Props) {
     <div className="panel" data-testid="task-form-panel" style={{ marginTop: 18 }}>
       <div className="panel-hd">
         <span className="panel-title">Form</span>
-        <span
-          className="mono mute"
-          style={{ marginLeft: "auto", fontSize: 10, color: "var(--fg-mute)" }}
-        >
-          GET /form/form-data?taskId={taskId}
-        </span>
+        <EndpointCaption>GET /form/form-data?taskId={taskId}</EndpointCaption>
         <button
           type="button"
           className="icon-btn"

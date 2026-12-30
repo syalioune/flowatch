@@ -24,6 +24,7 @@ import { ErrorBox } from "../lib/error-box";
 import { RowActionMenu } from "../lib/row-action-menu";
 import { TableSkeleton } from "../lib/table-skeleton";
 import { useApi } from "../lib/useApi";
+import { EndpointCaption } from "./EndpointCaption";
 
 interface Props {
   taskId: string;
@@ -104,12 +105,7 @@ export function TaskAttachmentsPanel({ taskId }: Props) {
           <span className="sr-only">Count: </span>
           {attachments.data?.length ?? 0}
         </span>
-        <span
-          className="mono mute"
-          style={{ marginLeft: "auto", fontSize: 10, color: "var(--fg-mute)" }}
-        >
-          GET /runtime/tasks/{taskId}/attachments
-        </span>
+        <EndpointCaption>GET /runtime/tasks/{taskId}/attachments</EndpointCaption>
         <button
           ref={addBtnRef}
           type="button"

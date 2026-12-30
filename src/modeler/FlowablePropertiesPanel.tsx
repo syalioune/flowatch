@@ -713,11 +713,13 @@ export const FlowablePropertiesPanel = ({
               </>
             )}
 
-            <div className="drawer-sect">REST</div>
-            <div className="code" style={{ whiteSpace: "pre-wrap" }}>
-              {`GET  /repository/process-definitions/{id}/model
+            <div className="endpoint-block">
+              <div className="drawer-sect">REST</div>
+              <div className="code" style={{ whiteSpace: "pre-wrap" }}>
+                {`GET  /repository/process-definitions/{id}/model
 GET  /runtime/process-instances?processDefinitionKey=loanApproval&activityId=${sel.id}
 POST /runtime/process-instances`}
+              </div>
             </div>
           </>
         )}

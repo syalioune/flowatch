@@ -68,11 +68,11 @@ describe("styles split parity (Story 17.1, ADR-005 / Pattern P-007)", () => {
     expect(hits.length).toBe(60);
   });
 
-  it("index.css imports exactly tokens + components + filters (NFR-21 split) — no fourth file", () => {
+  it("index.css imports exactly tokens + components + filters + display (NFR-21 split) — no fifth file", () => {
     const stripped = stripCssComments(index);
     const importMatches = stripped.match(/@import\s+url\(["']([^"']+)["']\)/g) ?? [];
-    expect(importMatches.length).toBe(3);
+    expect(importMatches.length).toBe(4);
     const targets = importMatches.map((m) => m.match(/["']([^"']+)["']/)?.[1]).sort();
-    expect(targets).toEqual(["./components.css", "./filters.css", "./tokens.css"]);
+    expect(targets).toEqual(["./components.css", "./display.css", "./filters.css", "./tokens.css"]);
   });
 });

@@ -33,6 +33,7 @@ import { RescheduleTimerModal } from "../lib/reschedule-timer-modal";
 import { type RowActionItem, RowActionMenu } from "../lib/row-action-menu";
 import { TableSkeleton } from "../lib/table-skeleton";
 import { useApi } from "../lib/useApi";
+import { EndpointCaption } from "./EndpointCaption";
 import { JobStacktracePanel } from "./JobStacktracePanel";
 
 export type InstanceJobKind = "executable" | "timer" | "suspended" | "deadletter";
@@ -192,10 +193,10 @@ export function InstanceJobsPanel({ instanceId }: Props) {
             {list.length}
           </span>
         )}
-        <span className="mono mute hd-endpoint">
+        <EndpointCaption>
           GET /management/{"{jobs,timer-jobs,suspended-jobs,deadletter-jobs}"}?processInstanceId=
           {instanceId}
-        </span>
+        </EndpointCaption>
         <button
           type="button"
           className="icon-btn hd-gap"

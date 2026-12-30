@@ -42,6 +42,8 @@ export interface EmptyStateCTA {
 export interface EmptyStateEntry {
   title: string;
   body: string;
+  /** Sentence naming a REST endpoint; hidden with "Show endpoints" off (Story 41.1). */
+  restHint?: string;
   cta?: EmptyStateCTA;
 }
 
@@ -104,11 +106,13 @@ export const emptyStates = {
   },
   groups: {
     title: "No groups yet.",
-    body: "Groups appear here when the engine has identity records. The Flowable Modeler 'Identity' tab can seed users + groups; the IDM REST API also accepts POST /identity/groups.",
+    body: "Groups appear here when the engine has identity records. The Flowable Modeler 'Identity' tab can seed users + groups.",
+    restHint: "The IDM REST API also accepts POST /identity/groups.",
   },
   groupMembers: {
     title: "No members in this group.",
-    body: "Add users to this group via the 'Add user' action (arrives in Story 14.3) or via POST /identity/users/{userId}/groups directly.",
+    body: "Add users to this group with the 'Add user' action.",
+    restHint: "You can also call POST /identity/groups/{groupId}/members.",
   },
   activeActivities: {
     title: "No active activities right now.",
@@ -124,7 +128,9 @@ export const emptyStates = {
   },
   batches: {
     title: "No batches yet.",
-    body: "Batch operations appear here when a bulk delete, bulk migration, or admin-initiated async housekeeping job runs. Trigger one via the Flowable Modeler's bulk actions, or via REST (e.g., POST /history/historic-process-instances/delete-batch).",
+    body: "Batch operations appear here when a bulk delete, bulk migration, or admin-initiated async housekeeping job runs. Trigger one via the Flowable Modeler's bulk actions.",
+    restHint:
+      "You can also use REST, for example POST /history/historic-process-instances/delete-batch.",
   },
   batchParts: {
     title: "No parts for this batch.",
@@ -204,7 +210,8 @@ export const emptyStates = {
   },
   taskIdentityLinks: {
     title: "No identity links on this task.",
-    body: "Identity links record who is involved in a task: assignee, owner, candidate users and groups, and participants. Set candidates in the BPMN model or via POST /runtime/tasks/{taskId}/identitylinks.",
+    body: "Identity links record who is involved in a task: assignee, owner, candidate users and groups, and participants. Set candidates in the BPMN model.",
+    restHint: "You can also use POST /runtime/tasks/{taskId}/identitylinks.",
   },
   instanceTasks: {
     title: "No user tasks for this instance.",
@@ -232,11 +239,13 @@ export const emptyStates = {
   },
   tenants: {
     title: "No tenant-scoped resources found.",
-    body: "Tenants are derived from deployment tenantIds (flowable-rest 7.2 has no /identity/tenants endpoint). Deploy a process with a `tenantId` to populate this view.",
+    body: "Tenants are derived from deployment tenantIds. Deploy a process with a `tenantId` to populate this view.",
+    restHint: "flowable-rest 7.2 has no /identity/tenants endpoint.",
   },
   users: {
     title: "No users yet.",
-    body: "Users appear here when the engine has identity records. The Flowable Modeler 'Identity' tab can seed users + groups; the IDM REST API also accepts POST /identity/users.",
+    body: "Users appear here when the engine has identity records. The Flowable Modeler 'Identity' tab can seed users + groups.",
+    restHint: "The IDM REST API also accepts POST /identity/users.",
   },
 } satisfies Record<ScreenKey, EmptyStateEntry>;
 
@@ -277,7 +286,10 @@ export const EmptyState: React.FC<EmptyStateProps> = ({ entry }) => (
     <h3 style={{ margin: "0 0 8px", fontSize: 14, fontWeight: 600, color: "var(--fg)" }}>
       {entry.title}
     </h3>
-    <p style={{ margin: 0 }}>{entry.body}</p>
+    <p style={{ margin: 0 }}>
+      {entry.body}
+      {entry.restHint && <span className="endpoint-caption-text"> {entry.restHint}</span>}
+    </p>
     {entry.cta && (
       <p style={{ marginTop: 12 }}>
         <a className="btn" href={entry.cta.href} data-size="sm">

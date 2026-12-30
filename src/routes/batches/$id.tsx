@@ -18,6 +18,7 @@ import React from "react";
 import { api } from "../../api";
 import { fmtTime, PageHead } from "../../components";
 import { BatchPartsPanel, statusToTone } from "../../components/BatchPartsPanel";
+import { EndpointCaption } from "../../components/EndpointCaption";
 import { ErrorBox } from "../../lib/error-box";
 
 export const Route = createFileRoute("/batches/$id")({
@@ -82,12 +83,7 @@ function BatchDetailRoute() {
               {batch.status}
             </span>
           )}
-          <span
-            className="mono mute"
-            style={{ marginLeft: "auto", fontSize: 10, color: "var(--fg-mute)" }}
-          >
-            GET /management/batches/{batch.id}
-          </span>
+          <EndpointCaption>GET /management/batches/{batch.id}</EndpointCaption>
         </div>
         <div className="panel-body" style={{ overflow: "auto" }}>
           <table

@@ -15,6 +15,7 @@ import { Icon } from "../components";
 import { ErrorBox } from "../lib/error-box";
 import { TableSkeleton } from "../lib/table-skeleton";
 import { useApi } from "../lib/useApi";
+import { EndpointCaption } from "./EndpointCaption";
 
 interface Props {
   deploymentId: string;
@@ -35,12 +36,9 @@ export function DeploymentAppDefinitionsPanel({ deploymentId }: Props) {
     <div className="panel" data-testid="deployment-app-definitions-panel" style={{ marginTop: 18 }}>
       <div className="panel-hd">
         <span className="panel-title">{title}</span>
-        <span
-          className="mono mute"
-          style={{ marginLeft: "auto", fontSize: 10, color: "var(--fg-mute)" }}
-        >
+        <EndpointCaption>
           GET /app-repository/app-definitions?deploymentId={deploymentId}
-        </span>
+        </EndpointCaption>
         <button
           type="button"
           className="icon-btn"

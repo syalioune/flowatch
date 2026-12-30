@@ -16,6 +16,7 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { api, type FlowableAppDefinition, type FlowableResource } from "../../api";
 import { fmtTime, Icon, PageHead, toast } from "../../components";
+import { EndpointCaption } from "../../components/EndpointCaption";
 import { ErrorBox } from "../../lib/error-box";
 
 interface LoaderData {
@@ -174,12 +175,9 @@ function AppDefinitionDetailRoute() {
       <div className="panel" style={{ marginTop: 18 }}>
         <div className="panel-hd">
           <span className="panel-title">Bundled resources</span>
-          <span
-            className="mono mute"
-            style={{ marginLeft: "auto", fontSize: 10, color: "var(--fg-mute)" }}
-          >
+          <EndpointCaption>
             GET /app-repository/deployments/{appDef.deploymentId}/resources
-          </span>
+          </EndpointCaption>
         </div>
         <div className="panel-body" style={{ padding: 0 }}>
           {resourcesError && <ErrorBox error={new Error(resourcesError)} />}

@@ -15,6 +15,7 @@ import { EmptyState, getEmptyState } from "../lib/empty-states";
 import { ErrorBox } from "../lib/error-box";
 import { ExecuteDecisionModal } from "../lib/execute-decision-modal";
 import { useApi } from "../lib/useApi";
+import { EndpointCaption } from "./EndpointCaption";
 
 export interface DecisionDetailProps {
   decision: FlowableDecision;
@@ -204,12 +205,9 @@ export const DecisionDetail: React.FC<DecisionDetailProps> = ({ decision }) => {
       <div className="panel" style={{ marginTop: 18 }} data-testid="decision-xml-panel">
         <div className="panel-hd">
           <span className="panel-title">DMN XML</span>
-          <span
-            className="mono mute"
-            style={{ marginLeft: "auto", fontSize: 10, color: "var(--fg-mute)" }}
-          >
+          <EndpointCaption>
             GET /dmn-repository/decision-tables/{decision.id}/resourcedata
-          </span>
+          </EndpointCaption>
         </div>
         <div className="panel-body">
           {xml.loading && (

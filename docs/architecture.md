@@ -183,7 +183,7 @@ See [src/styles/](../src/styles/) and the **Design system** section of [CLAUDE.m
 - Three densities: `compact`, `regular`, `comfy` (row heights / paddings).
 - Accent palettes (OKLCH): `default`, `cobalt`, `emerald`, `amber`, `magenta`. Active palette sets `--accent` inline on `<html>` via `ACCENT_PALETTES` in [src/app.tsx](../src/app.tsx).
 
-The TweaksPanel writes the three `data-*` attributes; `<App/>`'s effect block in [src/app.tsx](../src/app.tsx) propagates them and the accent.
+The TweaksPanel sets these preferences; `<App/>`'s effect block in [src/app.tsx](../src/app.tsx) writes them to `<html>` as `data-look`, `data-theme`, `data-density` and `data-endpoints`, and sets the accent. `data-endpoints` shows or hides REST endpoint references. It is a display preference, not an access control.
 
 ## Integration with Flowable
 
