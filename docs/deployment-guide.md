@@ -119,7 +119,26 @@ docker run -p 5173:8080 -v "$PWD/brand:/usr/share/nginx/html/brand:ro" syalioune
 }
 ```
 
-`brand.name` appears in the sidebar and in browser titles.
+`brand` sets the name and images. Each field is optional:
+
+| Field | Value | Built-in |
+|---|---|---|
+| `name` | Product name, shown in the sidebar and in browser titles | `Flowatch` |
+| `showName` | `false` shows the logo alone, with the name as its accessible name | `true` |
+| `logo` | `{ "light": "…", "dark": "…" }`, one per theme, shown 26 px high. One logo serves both themes | Flowatch mark |
+| `favicon` | Browser-tab icon (SVG, PNG or ICO) | Flowatch icon |
+
+```json
+{
+  "brand": {
+    "name": "Acme Workflow",
+    "logo": { "light": "acme-light.svg", "dark": "acme-dark.svg" },
+    "favicon": "acme-favicon.png"
+  }
+}
+```
+
+Image paths are relative to `/brand/`, so put the files next to `flowatch.config.json`. They must stay on the same origin as the app: other origins, `data:`, `javascript:` and `blob:` values are rejected with a console warning and nothing is requested. A rejected logo is replaced by the other theme's logo, or by the built-in mark when neither is valid. A logo or favicon that cannot be loaded is replaced by the built-in one. With `showName: false`, the name is shown instead of a logo that cannot be loaded, and when no logo is valid (rejected value or misspelled key). Mounting over `/brand/` hides the shipped images, so list your own or leave the field out. The version tag beside the name is shown only with the Flowatch name and logos. The About tab always shows Flowatch, its version, licence and credits.
 
 `defaults` sets the display settings users start with. Each field is optional:
 

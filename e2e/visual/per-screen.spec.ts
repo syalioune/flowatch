@@ -481,6 +481,9 @@ for (const screen of SCREENS) {
           animation: none !important;
           caret-color: transparent !important;
         }
+        /* The version tag changes on every release, and so does its width:
+           a mask would still differ (Story 41.4). */
+        .brand-tag { visibility: hidden !important; }
       `,
     });
 
@@ -494,6 +497,17 @@ for (const screen of SCREENS) {
     }
 
     await page.evaluate(() => document.fonts.ready);
+    // Both themed logos load at startup (Story 41.4).
+    await expect
+      .poll(() =>
+        page
+          .locator(".brand-mark img")
+          .evaluateAll(
+            (imgs) =>
+              imgs.length > 0 && imgs.every((i) => (i as HTMLImageElement).naturalWidth > 0),
+          ),
+      )
+      .toBe(true);
 
     await expect(page).toHaveScreenshot({ maxDiffPixels: 700, threshold: 0 });
   });

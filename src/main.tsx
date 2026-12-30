@@ -2,6 +2,7 @@
 
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import ReactDOM from "react-dom/client";
+import { applyFavicon } from "./lib/brand";
 import { getDeploymentConfig, loadDeploymentConfig } from "./lib/deployment-config";
 import { applyDisplayPrefs } from "./lib/display-prefs";
 import { onRouterLoad } from "./lib/filters/list-loader";
@@ -86,6 +87,7 @@ installStrategyForActiveConnection();
 // mounting (Story 41.3), so built-in colours never show before the configured ones.
 async function render(el: HTMLElement) {
   await loadDeploymentConfig();
+  applyFavicon(); // not awaited: a slow icon must not delay the first render
   applyDisplayPrefs({
     ...BUILT_IN_TWEAKS,
     ...getDeploymentConfig().defaults,

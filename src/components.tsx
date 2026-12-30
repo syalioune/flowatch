@@ -4,11 +4,11 @@ import { Link } from "@tanstack/react-router";
 import React from "react";
 import noticeContent from "../NOTICE?raw";
 import { API_LOG, type ApiLogEntry, api, type FlowableConfig, type HTTPMethod } from "./api";
+import { Logo } from "./components/BrandLogo";
 import { ConnectionSwitch } from "./components/ConnectionSwitch";
 import { ManageConnectionsPanel } from "./components/ManageConnectionsPanel";
 import type { AuthStrategyKind } from "./lib/auth-strategy-config";
 import { buildCurlCommand, CURL_MULTIPART, CURL_UNSERIALIZABLE } from "./lib/curl";
-import { getDeploymentConfig } from "./lib/deployment-config";
 import { errorStatus } from "./lib/error";
 import {
   activeAuthKind,
@@ -215,37 +215,6 @@ export const Icon = ({ name, size = 14 }: IconProps) => {
     >
       {paths[name] || null}
     </svg>
-  );
-};
-
-const Mark = () => (
-  <svg width="26" height="26" viewBox="0 0 32 32" fill="none">
-    <line
-      x1="3"
-      y1="16"
-      x2="29"
-      y2="16"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-    />
-    <circle cx="16" cy="16" r="6" fill="var(--bg)" stroke="var(--accent)" strokeWidth="2" />
-    <circle cx="16" cy="16" r="2" fill="var(--accent)" />
-  </svg>
-);
-
-export const Logo = () => {
-  const { name } = getDeploymentConfig().brand;
-  return (
-    <div className="brand">
-      <div className="brand-mark">
-        <Mark />
-      </div>
-      <div className="brand-name" title={name}>
-        {name}
-      </div>
-      <div className="brand-tag">v1.0.0</div>
-    </div>
   );
 };
 

@@ -3,7 +3,8 @@
 #
 # check-image-brand.sh <image> — verify how a BUILT Flowatch image serves the
 # deployment configuration (Story 41.2, ADR-013):
-#   1. shipped default: 200, Cache-Control: no-cache, same bytes as the repo file
+#   1. shipped default: 200, Cache-Control: no-cache, same bytes as the repo file;
+#      the three shipped assets answer 200 as image/svg+xml (Story 41.4)
 #   2. company mount: the mounted file is served, and an edit is served too
 #   3. mount without the file: a real 404, while the app itself still answers
 #
@@ -85,6 +86,12 @@ get "$path"
 cache="$(tr -d '\r' <"$tmp/headers" | sed -n 's/^[Cc]ache-[Cc]ontrol: //p')"
 [ "$cache" = "no-cache" ] || fail "$case_name" "Cache-Control '$cache', expected 'no-cache'"
 cmp -s "$tmp/body" "$shipped" || fail "$case_name" "body differs from public$path"
+for asset in flowatch-mark-light.svg flowatch-mark-dark.svg flowatch-favicon.svg; do
+  get "/brand/$asset"
+  [ "$status" = 200 ] || fail "$case_name" "$asset: status $status, expected 200"
+  type="$(tr -d '\r' <"$tmp/headers" | sed -n 's/^[Cc]ontent-[Tt]ype: //p')"
+  [ "$type" = "image/svg+xml" ] || fail "$case_name" "$asset: Content-Type '$type'"
+done
 echo "✓ $case_name"
 
 case_name="company mount"

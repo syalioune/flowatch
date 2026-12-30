@@ -16,7 +16,7 @@ All React components in Flowatch, grouped by responsibility. Every component is 
 | `Toaster`         | Single global toast surface. Listens for a custom event from `toast()`.                            |
 | `toast(detail)`   | Imperative helper — dispatches the event the `Toaster` listens for.                                |
 | `Icon`            | SVG sprite resolver (`name`, `size`).                                                              |
-| `Logo`, `Mark`    | Flowatch brand marks.                                                                               |
+| `Logo`            | Sidebar brand (`BrandLogo.tsx`): logo, name, version tag.                                                             |
 | `EndpointChip`    | Method-coloured pill rendering `METHOD path`. Clicking opens the Inspector.                        |
 | `EndpointRow`     | Container for a row of `EndpointChip`s (used by `PageHead`).                                       |
 | `fmtTime(iso)`    | Helper — relative/short human time.                                                                |

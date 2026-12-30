@@ -46,7 +46,12 @@ test.describe("Deployment configuration (Story 41.2)", () => {
     const answered = page.waitForResponse(CONFIG);
     await page.goto("/tasks");
     expect(await (await answered).json()).toEqual({
-      brand: { name: "Flowatch" },
+      brand: {
+        name: "Flowatch",
+        showName: true,
+        logo: { light: "flowatch-mark-light.svg", dark: "flowatch-mark-dark.svg" },
+        favicon: "flowatch-favicon.svg",
+      },
       defaults: { look: "editorial", theme: "light", density: "regular", showEndpoints: true },
     });
     await expect(brandName(page)).toHaveText("Flowatch");
