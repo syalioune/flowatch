@@ -23,6 +23,7 @@ import { DeleteUserModal } from "../lib/delete-user-modal";
 import { EditUserModal } from "../lib/edit-user-modal";
 import { ErrorBox } from "../lib/error-box";
 import { useApi } from "../lib/useApi";
+import { EndpointCaption } from "./EndpointCaption";
 
 interface Props {
   user: FlowableUser;
@@ -171,12 +172,7 @@ export function UserDetail({ user }: Props) {
       <div className="panel" style={{ marginTop: 18 }}>
         <div className="panel-hd">
           <span className="panel-title">Group memberships</span>
-          <span
-            className="mono mute"
-            style={{ marginLeft: "auto", fontSize: 10, color: "var(--fg-mute)" }}
-          >
-            GET /identity/users/{u.id}/groups
-          </span>
+          <EndpointCaption>GET /identity/users/{u.id}/groups</EndpointCaption>
           <button
             type="button"
             className="btn"

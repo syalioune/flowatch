@@ -27,6 +27,7 @@ import { EmptyState, getEmptyState } from "../lib/empty-states";
 import { ErrorBox } from "../lib/error-box";
 import { TableSkeleton } from "../lib/table-skeleton";
 import { useApi } from "../lib/useApi";
+import { EndpointCaption } from "./EndpointCaption";
 
 interface Props {
   groupId: string;
@@ -94,12 +95,7 @@ export function GroupMembersPanel({ groupId }: Props) {
             {members.data.total}
           </span>
         )}
-        <span
-          className="mono mute"
-          style={{ marginLeft: "auto", fontSize: 10, color: "var(--fg-mute)" }}
-        >
-          GET /identity/users?memberOfGroup={groupId}
-        </span>
+        <EndpointCaption>GET /identity/users?memberOfGroup={groupId}</EndpointCaption>
         <button
           type="button"
           className="btn"

@@ -20,6 +20,7 @@ import { EmptyState, getEmptyState } from "../lib/empty-states";
 import { ErrorBox } from "../lib/error-box";
 import { TableSkeleton } from "../lib/table-skeleton";
 import { useApi } from "../lib/useApi";
+import { EndpointCaption } from "./EndpointCaption";
 
 // Well-known link types first, in the order an operator reads them; custom
 // types sort after, alphabetically.
@@ -78,7 +79,7 @@ export function TaskIdentityLinksPanel({ taskId, reloadSignal }: Props) {
           <span className="sr-only">Count: </span>
           {list.length}
         </span>
-        <span className="mono mute hd-endpoint">GET /runtime/tasks/{taskId}/identitylinks</span>
+        <EndpointCaption>GET /runtime/tasks/{taskId}/identitylinks</EndpointCaption>
         <button
           type="button"
           className="icon-btn hd-gap"

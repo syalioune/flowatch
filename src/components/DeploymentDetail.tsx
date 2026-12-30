@@ -28,6 +28,7 @@ import { TableSkeleton } from "../lib/table-skeleton";
 import { useApi } from "../lib/useApi";
 import { DeploymentAppDefinitionsPanel } from "./DeploymentAppDefinitionsPanel";
 import { DeploymentBundledProcessesPanel } from "./DeploymentBundledProcessesPanel";
+import { EndpointCaption } from "./EndpointCaption";
 
 interface Props {
   deployment: FlowableDeployment;
@@ -169,12 +170,7 @@ function BpmnResourcesPanel({ deploymentId }: { deploymentId: string }) {
     <div className="panel" style={{ marginTop: 18 }}>
       <div className="panel-hd">
         <span className="panel-title">Resources</span>
-        <span
-          className="mono mute"
-          style={{ marginLeft: "auto", fontSize: 10, color: "var(--fg-mute)" }}
-        >
-          GET /repository/deployments/{deploymentId}/resources
-        </span>
+        <EndpointCaption>GET /repository/deployments/{deploymentId}/resources</EndpointCaption>
       </div>
       <div className="panel-body" style={{ padding: 0 }}>
         {resources.loading && <TableSkeleton columns={3} rows={4} />}
@@ -270,12 +266,9 @@ function DmnDecisionsPanel({ deploymentId }: { deploymentId: string }) {
     <div className="panel" style={{ marginTop: 18 }}>
       <div className="panel-hd">
         <span className="panel-title">Decisions</span>
-        <span
-          className="mono mute"
-          style={{ marginLeft: "auto", fontSize: 10, color: "var(--fg-mute)" }}
-        >
+        <EndpointCaption>
           GET /dmn-repository/decision-tables?deploymentId={deploymentId}
-        </span>
+        </EndpointCaption>
       </div>
       <div className="panel-body" style={{ padding: 0 }}>
         {list.loading && <TableSkeleton columns={5} rows={4} />}

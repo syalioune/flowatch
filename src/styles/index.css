@@ -44,6 +44,7 @@
 @import url("./tokens.css");
 @import url("./components.css");
 @import url("./filters.css");
+@import url("./display.css");
 
 /* ── Base resets ───────────────────────────────────────────────────── */
 * {

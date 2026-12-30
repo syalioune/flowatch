@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
+import { TWEAK_DEFAULTS } from "../app";
 import { useTweaks } from "../tweaks-panel";
 
 // Widen to plain string to match the production call site at src/app.tsx
@@ -83,5 +84,14 @@ describe("useTweaks localStorage round-trip (Story 17.2 AC-5)", () => {
     localStorage.setItem("flowatch.tweaks.v1", JSON.stringify(null));
     const { result } = renderHook(() => useTweaks(DEFAULTS));
     expect(result.current[0]).toEqual(DEFAULTS);
+  });
+
+  // Story 41.1: the app's own defaults, because merge-over-defaults drops keys they do not name.
+  it("round-trips showEndpoints: false over the app defaults", () => {
+    const first = renderHook(() => useTweaks(TWEAK_DEFAULTS));
+    expect(first.result.current[0].showEndpoints).toBe(true);
+    act(() => first.result.current[1]("showEndpoints", false));
+    const second = renderHook(() => useTweaks(TWEAK_DEFAULTS));
+    expect(second.result.current[0].showEndpoints).toBe(false);
   });
 });

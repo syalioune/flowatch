@@ -29,6 +29,7 @@ import { ErrorBox } from "../lib/error-box";
 import { MigrateInstanceModal } from "../lib/migrate-instance-modal";
 import { TableSkeleton } from "../lib/table-skeleton";
 import { useApi } from "../lib/useApi";
+import { EndpointCaption } from "./EndpointCaption";
 import {
   fetchActiveActivitiesOrNull,
   InstanceActiveActivitiesPanel,
@@ -129,12 +130,7 @@ export function InstanceRuntimePanel({ instanceId, onMigrated }: Props) {
             {p.suspended ? "suspended" : p.ended ? "ended" : "active"}
           </span>
         )}
-        <span
-          className="mono mute"
-          style={{ marginLeft: "auto", fontSize: 10, color: "var(--fg-mute)" }}
-        >
-          GET /runtime/process-instances/{instanceId}
-        </span>
+        <EndpointCaption>GET /runtime/process-instances/{instanceId}</EndpointCaption>
         {p && !p.ended && (
           <button
             ref={migrateTriggerRef}

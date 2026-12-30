@@ -27,6 +27,7 @@ import { EmptyState, getEmptyState } from "../lib/empty-states";
 import { ErrorBox } from "../lib/error-box";
 import { TableSkeleton } from "../lib/table-skeleton";
 import { useApi } from "../lib/useApi";
+import { EndpointCaption } from "./EndpointCaption";
 
 // Engine-returned fields not on the typed FlowableHistoricActivity DTO.
 // Mirrors the 12.1 `JobWide` Loose<T> cast pattern.
@@ -97,12 +98,9 @@ export function InstanceHistoricActivitiesPanel({ instanceId }: Props) {
             {list.length}
           </span>
         )}
-        <span
-          className="mono mute"
-          style={{ marginLeft: "auto", fontSize: 10, color: "var(--fg-mute)" }}
-        >
+        <EndpointCaption>
           GET /history/historic-activity-instances?processInstanceId={instanceId}
-        </span>
+        </EndpointCaption>
         <button
           type="button"
           className="icon-btn"

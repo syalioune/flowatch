@@ -93,14 +93,14 @@ The tweaks panel is a floating, dev-time design control surface. It is **always 
 
 | Export             | Purpose                                                                                   |
 | ------------------ | ----------------------------------------------------------------------------------------- |
-| `useTweaks(defaults)` | Hook that persists `{ look, theme, density, accent }` to `localStorage` and returns `[state, setOne]`. |
+| `useTweaks(defaults)` | Hook that persists `{ look, theme, density, accent, showEndpoints }` to `localStorage` and returns `[state, setOne]`. |
 | `TweaksPanel`      | The floating container, renders children inside a styled draggable panel.                  |
 | `TweakSection`     | Section header + grouped rows.                                                             |
 | `TweakRow`         | Single labeled row, inline or stacked.                                                     |
 | `TweakRadio`       | Radio-segmented control (used for Look / Theme / Density).                                 |
 | `TweakSelect`      | Dropdown (used for Accent palette).                                                        |
 | `TweakSlider`      | Range slider with units (not currently wired in `App`).                                    |
-| `TweakToggle`      | Boolean toggle (not currently wired in `App`).                                             |
+| `TweakToggle`      | Labelled switch (used for **Show endpoints**, a display preference, not an access control).                                             |
 | `TweakText`        | Text input.                                                                                |
 | `TweakNumber`      | Number input with optional min/max/step/unit.                                              |
 | `TweakColor`       | Swatch picker (not currently wired in `App`).                                              |

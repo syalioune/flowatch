@@ -24,6 +24,7 @@ import { EmptyState, getEmptyState } from "../lib/empty-states";
 import { ErrorBox } from "../lib/error-box";
 import { TableSkeleton } from "../lib/table-skeleton";
 import { useApi } from "../lib/useApi";
+import { EndpointCaption } from "./EndpointCaption";
 
 const PAGE_SIZE = 50;
 
@@ -80,12 +81,9 @@ export function InstanceEventSubscriptionsPanel({ instanceId }: Props) {
         >
           View all…
         </Link>
-        <span
-          className="mono mute"
-          style={{ marginLeft: "auto", fontSize: 10, color: "var(--fg-mute)" }}
-        >
+        <EndpointCaption>
           GET /runtime/event-subscriptions?processInstanceId={instanceId}
-        </span>
+        </EndpointCaption>
         <button
           type="button"
           className="icon-btn"

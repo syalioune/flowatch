@@ -173,4 +173,25 @@ describe("empty-states registry", () => {
     render(<EmptyState entry={entry} />);
     expect(screen.getByTestId("empty-state")).toBeInTheDocument();
   });
+
+  it("renders restHint in the hideable span, in the same paragraph as the body", () => {
+    render(<EmptyState entry={{ title: "t", body: "Body.", restHint: "Use GET /x." }} />);
+    const hint = screen.getByTestId("empty-state").querySelector(".endpoint-caption-text");
+    expect(hint?.textContent).toBe(" Use GET /x.");
+    expect(hint?.parentElement?.textContent).toBe("Body. Use GET /x.");
+  });
+
+  // Story 41.1 AC 8: what stays visible with endpoints hidden names no REST path.
+  it("keeps REST paths out of every title and body", () => {
+    const restPath =
+      /\b(GET|POST|PUT|PATCH|DELETE) \/|\/([a-z]+-)?(identity|runtime|history|repository|management|query|form|rule)\/|delete-batch|identitylinks/;
+    for (const path of ["/dmn-repository/decisions", "/form/form-data", "PATCH /x"]) {
+      expect(path).toMatch(restPath);
+    }
+    for (const [key, entry] of Object.entries(emptyStates)) {
+      expect(entry.title, key).not.toMatch(restPath);
+      expect(entry.body, key).not.toMatch(restPath);
+      expect(entry.body.trim(), key).toMatch(/\.$/);
+    }
+  });
 });

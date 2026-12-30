@@ -20,6 +20,7 @@ import { Icon, PageHead } from "../components";
 import { EditCategoryModal } from "../lib/edit-category-modal";
 import { ErrorBox } from "../lib/error-box";
 import { useApi } from "../lib/useApi";
+import { EndpointCaption } from "./EndpointCaption";
 
 interface Props {
   definition: FlowableProcessDefinition;
@@ -153,12 +154,7 @@ export function ProcessDefinitionDetail({ definition, reload }: Props) {
       <div className="panel" style={{ marginTop: 18 }}>
         <div className="panel-hd">
           <span className="panel-title">BPMN XML</span>
-          <span
-            className="mono mute"
-            style={{ marginLeft: "auto", fontSize: 10, color: "var(--fg-mute)" }}
-          >
-            GET /repository/process-definitions/{d.id}/resourcedata
-          </span>
+          <EndpointCaption>GET /repository/process-definitions/{d.id}/resourcedata</EndpointCaption>
         </div>
         <div className="panel-body">
           {xml.loading && (

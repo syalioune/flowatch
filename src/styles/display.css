@@ -1,0 +1,30 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/* Story 41.1 (FR-65): display preferences. */
+
+.page-head-endpoints {
+  margin-top: 10px;
+}
+
+/* The outer span is the spacer that pushes the header buttons right. It always
+   takes exactly the free width, whatever its text, so hiding the text moves nothing. */
+.endpoint-caption {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  color: var(--fg-mute);
+}
+
+.endpoint-caption ~ * {
+  flex-shrink: 0;
+}
+
+html[data-endpoints="hidden"] .page-head-endpoints,
+html[data-endpoints="hidden"] .endpoint-caption-text,
+html[data-endpoints="hidden"] .endpoint-block {
+  display: none;
+}

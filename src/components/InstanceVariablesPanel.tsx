@@ -36,6 +36,7 @@ import { ErrorBox } from "../lib/error-box";
 import { RowActionMenu } from "../lib/row-action-menu";
 import { TableSkeleton } from "../lib/table-skeleton";
 import { useApi } from "../lib/useApi";
+import { EndpointCaption } from "./EndpointCaption";
 
 export const VALUE_RENDER_BUDGET = 4096;
 
@@ -131,12 +132,7 @@ export function InstanceVariablesPanel({ instance }: Props) {
             {variables.data.length}
           </span>
         )}
-        <span
-          className="mono mute"
-          style={{ marginLeft: "auto", fontSize: 10, color: "var(--fg-mute)" }}
-        >
-          GET /runtime/process-instances/{instance.id}/variables
-        </span>
+        <EndpointCaption>GET /runtime/process-instances/{instance.id}/variables</EndpointCaption>
         <button
           ref={addBtnRef}
           type="button"
