@@ -45,7 +45,10 @@ test.describe("Deployment configuration (Story 41.2)", () => {
     const messages = configMessages(page);
     const answered = page.waitForResponse(CONFIG);
     await page.goto("/tasks");
-    expect(await (await answered).json()).toEqual({ brand: { name: "Flowatch" } });
+    expect(await (await answered).json()).toEqual({
+      brand: { name: "Flowatch" },
+      defaults: { look: "editorial", theme: "light", density: "regular", showEndpoints: true },
+    });
     await expect(brandName(page)).toHaveText("Flowatch");
     await expect(page).toHaveTitle("Tasks · Flowatch");
     expect(messages).toEqual([]);

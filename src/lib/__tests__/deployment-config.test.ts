@@ -26,6 +26,7 @@ const answer = (body: string, status = 200) => {
   vi.stubGlobal("fetch", stub);
   return stub;
 };
+const BUILT_IN = { look: "editorial", theme: "light", density: "regular", showEndpoints: true };
 const name = () => mod.getDeploymentConfig().brand.name;
 const warnings = () => warn.mock.calls.map((c) => String(c[0]));
 
@@ -41,7 +42,7 @@ describe("shipped file (Pattern P-008 guard)", () => {
 describe("parseDeploymentConfig", () => {
   it("applies a valid name, trimmed", () => {
     expect(mod.parseDeploymentConfig({ brand: { name: "  Acme Workflow " } })).toEqual({
-      config: { brand: { name: "Acme Workflow" } },
+      config: { brand: { name: "Acme Workflow" }, defaults: BUILT_IN },
       warnings: [],
     });
   });
@@ -84,11 +85,67 @@ describe("parseDeploymentConfig", () => {
       accent: "x",
       brand: { name: "Acme", nmae: "s3cret" },
     });
-    expect(result.config).toEqual({ brand: { name: "Acme" } });
+    expect(result.config).toEqual({ brand: { name: "Acme" }, defaults: BUILT_IN });
     expect(result.warnings).toEqual([
       "accent: unknown field, ignored",
       "brand.nmae: unknown field, ignored",
     ]);
+  });
+});
+
+describe("parseDeploymentConfig defaults (Story 41.3)", () => {
+  it.each([
+    ["look", "editorial"],
+    ["look", "terminal"],
+    ["look", "industrial"],
+    ["theme", "light"],
+    ["theme", "dark"],
+    ["density", "compact"],
+    ["density", "regular"],
+    ["density", "comfy"],
+    ["showEndpoints", true],
+    ["showEndpoints", false],
+  ])("applies %s = %j silently, without brand", (key, value) => {
+    const result = mod.parseDeploymentConfig({ defaults: { [key]: value } });
+    expect(result.config.defaults).toEqual({ ...BUILT_IN, [key]: value });
+    expect(result.warnings).toEqual([]);
+  });
+
+  it.each([
+    ["look", "neon"],
+    ["theme", "Dark"],
+    ["density", 2],
+    ["showEndpoints", "false"],
+    ["showEndpoints", null],
+  ])("warns once and keeps the built-in value for %s = %j", (key, value) => {
+    const result = mod.parseDeploymentConfig({ defaults: { [key]: value } });
+    expect(result.config.defaults).toEqual(BUILT_IN);
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings[0]).toMatch(new RegExp(`^defaults\\.${key}: `));
+  });
+
+  it("names an unknown field and applies the valid ones", () => {
+    const result = mod.parseDeploymentConfig({ defaults: { accent: "cobalt", theme: "dark" } });
+    expect(result.config.defaults).toEqual({ ...BUILT_IN, theme: "dark" });
+    expect(result.warnings).toEqual(["defaults.accent: unknown field, ignored"]);
+  });
+
+  it.each([null, "dark", ["dark"]])("rejects defaults that are not an object: %j", (defaults) => {
+    const result = mod.parseDeploymentConfig({ brand: { name: "Acme" }, defaults });
+    expect(result.config).toEqual({ brand: { name: "Acme" }, defaults: BUILT_IN });
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings[0]).toMatch(/^defaults: /);
+  });
+
+  it("applies defaults next to an invalid brand", () => {
+    const result = mod.parseDeploymentConfig({ brand: "Acme", defaults: { theme: "dark" } });
+    expect(result.config.defaults.theme).toBe("dark");
+    expect(result.warnings).toHaveLength(1);
+  });
+
+  it("does not mutate the bundled defaults", () => {
+    mod.parseDeploymentConfig({ defaults: { theme: "dark" } });
+    expect(mod.DEFAULT_DEPLOYMENT_CONFIG.defaults).toEqual(BUILT_IN);
   });
 });
 

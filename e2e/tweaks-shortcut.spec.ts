@@ -16,7 +16,7 @@ test.describe("Story 17.2 — TweaksPanel shortcut + palette button", () => {
     await page.goto("/");
     // The app mounts after the deployment configuration is loaded (Story 41.2).
     await expect(page.locator(".brand")).toBeVisible();
-    await page.evaluate(() => localStorage.removeItem("flowatch.tweaks.v1"));
+    await page.evaluate(() => localStorage.removeItem("flowatch.tweaks.v2"));
     await expect(page.getByTestId("tweaks-panel")).toBeHidden();
     await page.keyboard.press("Control+Shift+T");
     await expect(page.getByTestId("tweaks-panel")).toBeVisible();
@@ -34,7 +34,7 @@ test.describe("Story 17.2 — TweaksPanel shortcut + palette button", () => {
     await page.goto("/");
     // The app mounts after the deployment configuration is loaded (Story 41.2).
     await expect(page.locator(".brand")).toBeVisible();
-    await page.evaluate(() => localStorage.removeItem("flowatch.tweaks.v1"));
+    await page.evaluate(() => localStorage.removeItem("flowatch.tweaks.v2"));
     await expect(page.getByTestId("tweaks-panel")).toBeHidden();
     await page.getByTestId("tweaks-toggle").click();
     await expect(page.getByTestId("tweaks-panel")).toBeVisible();
@@ -46,7 +46,7 @@ test.describe("Story 17.2 — TweaksPanel shortcut + palette button", () => {
     await page.goto("/");
     // The app mounts after the deployment configuration is loaded (Story 41.2).
     await expect(page.locator(".brand")).toBeVisible();
-    await page.evaluate(() => localStorage.removeItem("flowatch.tweaks.v1"));
+    await page.evaluate(() => localStorage.removeItem("flowatch.tweaks.v2"));
     const search = page.locator(".topbar .search input");
     await search.focus();
     await page.keyboard.press("Control+Shift+T");
@@ -72,7 +72,7 @@ test.describe("Story 17.2 — TweaksPanel shortcut + palette button", () => {
     await expect(page.locator(".brand")).toBeVisible();
     await page.evaluate(() => {
       localStorage.setItem(
-        "flowatch.tweaks.v1",
+        "flowatch.tweaks.v2",
         JSON.stringify({
           look: "industrial",
           theme: "light",
@@ -92,7 +92,7 @@ test.describe("Story 17.2 — TweaksPanel shortcut + palette button", () => {
     await page.goto("/");
     // The app mounts after the deployment configuration is loaded (Story 41.2).
     await expect(page.locator(".brand")).toBeVisible();
-    await page.evaluate(() => localStorage.removeItem("flowatch.tweaks.v1"));
+    await page.evaluate(() => localStorage.removeItem("flowatch.tweaks.v2"));
     await page.getByTestId("tweaks-toggle").click();
     await expect(page.getByTestId("tweaks-panel")).toBeVisible();
     await page.reload();

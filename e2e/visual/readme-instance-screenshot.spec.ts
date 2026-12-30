@@ -65,7 +65,7 @@ test("README screenshot — instance detail (editorial / light)", async ({ page,
 
   // 3. Pin theming attributes deterministically (P-007) — never localStorage.
   await page.evaluate(() => {
-    localStorage.removeItem("flowatch.tweaks.v1");
+    localStorage.removeItem("flowatch.tweaks.v2");
     document.documentElement.dataset.look = "editorial";
     document.documentElement.dataset.theme = "light";
     document.documentElement.dataset.density = "regular";

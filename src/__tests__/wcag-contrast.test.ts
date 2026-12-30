@@ -18,7 +18,7 @@
 // If a future density variant adds colour, the test scope expands to 24
 // combinations (8 × 3) and this header comment is the migration target.
 //
-// The OKLCH ACCENT_PALETTES at src/app.tsx are operator-pickable at
+// The OKLCH ACCENT_PALETTES at src/lib/display-prefs.ts are operator-pickable at
 // runtime; the audit covers the DEFAULT --accent per look × theme block
 // only.
 //

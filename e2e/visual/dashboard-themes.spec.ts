@@ -154,7 +154,7 @@ for (const look of LOOKS) {
         //    persistence for tweaks; we want a clean per-test baseline.
         await page.evaluate(
           ({ look, theme, density }: { look: Look; theme: Theme; density: Density }) => {
-            localStorage.removeItem("flowatch.tweaks.v1");
+            localStorage.removeItem("flowatch.tweaks.v2");
             document.documentElement.dataset.look = look;
             document.documentElement.dataset.theme = theme;
             document.documentElement.dataset.density = density;
