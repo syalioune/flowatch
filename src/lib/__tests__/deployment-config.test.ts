@@ -27,7 +27,13 @@ const answer = (body: string, status = 200) => {
   return stub;
 };
 const BUILT_IN = { look: "editorial", theme: "light", density: "regular", showEndpoints: true };
-const NO_ASSETS = { showName: true, logo: { light: null, dark: null }, favicon: null, accent: {} };
+const NO_ASSETS = {
+  showName: true,
+  logo: { light: null, dark: null },
+  favicon: null,
+  accent: {},
+  background: {},
+};
 const ACME = { name: "Acme", ...NO_ASSETS };
 const url = (path: string) => new URL(path, `${window.location.origin}/brand/`).href;
 const repo = (path: string) => readFileSync(resolve(__dirname, "../../..", path), "utf8");
@@ -60,10 +66,13 @@ const ASSETS = ["flowatch-mark-light.svg", "flowatch-mark-dark.svg", "flowatch-f
 describe("shipped file (Pattern P-008 guard)", () => {
   it("equals the defaults plus the shipped assets and parses without warnings", () => {
     const shipped: unknown = JSON.parse(repo("public/brand/flowatch.config.json"));
+    // The shipped file leaves `background` out (Story 41.7).
+    const { background, ...brand } = mod.DEFAULT_DEPLOYMENT_CONFIG.brand;
+    expect(background).toEqual({});
     expect(shipped).toEqual({
       ...mod.DEFAULT_DEPLOYMENT_CONFIG,
       brand: {
-        ...mod.DEFAULT_DEPLOYMENT_CONFIG.brand,
+        ...brand,
         ...mod.SHIPPED_BRAND_ASSETS,
         accent: tokenAccents(),
       },
@@ -391,6 +400,58 @@ describe("parseDeploymentConfig accent (Story 41.5)", () => {
   it("does not mutate the bundled defaults", () => {
     parse({ light: BLUE });
     expect(mod.DEFAULT_DEPLOYMENT_CONFIG.brand.accent).toEqual({});
+  });
+});
+
+describe("parseDeploymentConfig background (Story 41.7)", () => {
+  const parse = (background: unknown) => {
+    const { config, warnings } = mod.parseDeploymentConfig({ brand: { background } });
+    return { background: config.brand.background, warnings };
+  };
+  const WHITE = { color: "#ffffff", sunken: null };
+
+  it("applies an entry to all looks, and one look's entry over it", () => {
+    const own = { color: "#fafafa", sunken: "#eeeeee" };
+    expect(parse({ light: { color: "#ffffff" }, editorial: { light: own } })).toEqual({
+      background: {
+        editorial: { light: own },
+        terminal: { light: WHITE },
+        industrial: { light: WHITE },
+      },
+      warnings: [],
+    });
+  });
+
+  it("drops an entry without a usable colour and applies the next level", () => {
+    const result = parse({ light: { color: "#ffffff" }, terminal: { light: { color: "white" } } });
+    expect(result.background.terminal).toEqual({ light: WHITE });
+    expect(result.warnings).toEqual([
+      "brand.background.terminal.light.color: expected a hex or oklch() colour, ignoring the entry",
+    ]);
+  });
+
+  it("ignores an invalid `sunken`", () => {
+    const result = parse({ terminal: { light: { color: "#ffffff", sunken: null } } });
+    expect(result.background).toEqual({ terminal: { light: WHITE } });
+    expect(result.warnings).toEqual([
+      "brand.background.terminal.light.sunken: expected a hex or oklch() colour, ignored",
+    ]);
+  });
+
+  it.each([
+    [{ light: "#fff" }, "brand.background.light: expected an object, using the defaults"],
+    [
+      { light: { color: "#fff", soft: "#eee" } },
+      "brand.background.light.soft: unknown field, ignored",
+    ],
+  ])("reports %j", (background, warning) => {
+    expect(parse(background).warnings).toEqual([warning]);
+  });
+
+  it("reports a misspelled section", () => {
+    expect(mod.parseDeploymentConfig({ brand: { backgroud: {} } }).warnings).toEqual([
+      "brand.backgroud: unknown field, ignored",
+    ]);
   });
 });
 

@@ -3,32 +3,36 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
-import { brandAccentCss, brandAccentWarnings, LOOK_COLORS } from "../brand-accent";
+import { brandAccentCss as css, brandAccentWarnings as warningsFor } from "../brand-accent";
 import { parseColor, toHex } from "../contrast";
 import { type AccentConfig, LOOKS, parseDeploymentConfig, THEMES } from "../deployment-config";
+import { LOOK_COLORS } from "../look-colors";
 
 const repo = (path: string) => readFileSync(resolve(__dirname, "../../..", path), "utf8");
 const COMBINATIONS = LOOKS.flatMap((look) => THEMES.map((theme) => [look, theme] as const));
 const shipped = parseDeploymentConfig(JSON.parse(repo("public/brand/flowatch.config.json"))).config
   .brand.accent;
 
-describe("LOOK_COLORS (Pattern P-008 guard)", () => {
-  const css = repo("src/styles/tokens.css");
+const brandAccentCss = (accent: AccentConfig) => css(accent, {});
+const brandAccentWarnings = (accent: AccentConfig) => warningsFor(accent, {});
 
-  it.each(COMBINATIONS)("matches tokens.css for %s %s", (look, theme) => {
-    const start = css.indexOf(`html[data-look="${look}"][data-theme="${theme}"] {`);
-    expect(start).toBeGreaterThan(-1);
-    const block = css.slice(start, css.indexOf("}", start));
-    const token = (n: string) =>
-      block
-        .match(new RegExp(`--${n}:\\s*([^;]+);`))?.[1]
-        ?.replace(/\s+/g, " ")
-        .replace(/\( | \)/g, (m) => m.trim());
-    expect(LOOK_COLORS[look][theme]).toEqual({
-      bg: token("bg"),
-      fg: token("fg"),
-      accentFg: token("accent-fg"),
-    });
+describe("with a configured background (Story 41.7)", () => {
+  const background = { terminal: { light: { color: "#ffffff", sunken: null } } };
+  const accent = { color: "#000091", on: "#ffffff", soft: null };
+
+  it("derives `soft` from it, in its look and theme only", () => {
+    const config = { terminal: { light: accent }, editorial: { light: accent } };
+    const [editorial, terminal] = css(config, background).split("\n");
+    expect(terminal).toContain("--accent-soft: #e0e0f2;");
+    expect(editorial).not.toContain("--accent-soft: #e0e0f2;");
+  });
+
+  it("checks the accent against it", () => {
+    const dark = { terminal: { light: { color: "#000000", sunken: null } } };
+    expect(warningsFor({ terminal: { light: accent } }, background)).toEqual([]);
+    expect(warningsFor({ terminal: { light: accent } }, dark)[0]).toMatch(
+      /^brand\.accent: terminal light, accent on page background: /,
+    );
   });
 });
 

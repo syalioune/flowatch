@@ -37,6 +37,7 @@ describe("parseColor", () => {
     "#ffffff80",
     "#ggg",
     "rgb(0 0 0)",
+    `oklch(50% 0.1 ${"9".repeat(400)})`,
     "var(--bg)",
     "oklch(50% 0.1 20 / 0.5)",
     "oklch(50% 10% 20)",

@@ -53,7 +53,23 @@ export function parseColor(value: string): Srgb | null {
   if (!match) return null;
   const [, lightness, percent, chroma, hue] = match;
   const L = Number(lightness) / (percent ? 100 : 1);
-  return L > 1 ? null : oklchToSrgb(L, Number(chroma), Number(hue));
+  const C = Number(chroma);
+  const H = Number(hue);
+  // An overlong number matches the pattern but overflows to Infinity.
+  return L > 1 || !Number.isFinite(C) || !Number.isFinite(H) ? null : oklchToSrgb(L, C, H);
+}
+
+/** For values already validated or fixed in the source; throws on anything else. */
+export function rgb(value: string): Srgb {
+  const parsed = parseColor(value);
+  if (!parsed) throw new Error("unsupported colour");
+  return parsed;
+}
+
+/** `share` of `a` in `b`, mixed in sRGB. */
+export function mix(a: Srgb, b: Srgb, share: number): Srgb {
+  const channel = (k: keyof Srgb) => Math.round(share * a[k] + (1 - share) * b[k]);
+  return { r: channel("r"), g: channel("g"), b: channel("b") };
 }
 
 export function toHex({ r, g, b }: Srgb): string {

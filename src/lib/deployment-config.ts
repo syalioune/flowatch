@@ -9,7 +9,8 @@
  *
  * The file format is a public contract: additive changes only within a major
  * version. `public/brand/flowatch.config.json` must equal the defaults below plus
- * `SHIPPED_BRAND_ASSETS` and the `brand.accent` entries copied from tokens.css.
+ * `SHIPPED_BRAND_ASSETS` and the `brand.accent` entries copied from tokens.css, without
+ * `brand.background`: derived surfaces would not equal the ones in tokens.css.
  */
 
 import { parseColor } from "./contrast";
@@ -38,7 +39,16 @@ export interface AccentEntry {
   soft: string | null;
 }
 
-export type AccentConfig = Partial<Record<Look, Partial<Record<Theme, AccentEntry>>>>;
+/** A page background for one look × theme (Story 41.7). */
+export interface BackgroundEntry {
+  color: string;
+  /** Sidebar and insets; `null` derives it from `color`. */
+  sunken: string | null;
+}
+
+export type PerLook<Entry> = Partial<Record<Look, Partial<Record<Theme, Entry>>>>;
+export type AccentConfig = PerLook<AccentEntry>;
+export type BackgroundConfig = PerLook<BackgroundEntry>;
 
 export interface BrandConfig {
   name: string;
@@ -48,6 +58,8 @@ export interface BrandConfig {
   favicon: string | null;
   /** A look × theme without an entry keeps the Flowatch accent. */
   accent: AccentConfig;
+  /** A look × theme without an entry keeps the look's own surfaces. */
+  background: BackgroundConfig;
 }
 
 export interface DeploymentConfig {
@@ -64,6 +76,7 @@ export const DEFAULT_DEPLOYMENT_CONFIG: DeploymentConfig = {
     logo: { light: null, dark: null },
     favicon: null,
     accent: {},
+    background: {},
   },
   defaults: { look: "editorial", theme: "light", density: "regular", showEndpoints: true },
 };
@@ -123,6 +136,7 @@ export function parseDeploymentConfig(raw: unknown): {
       ...DEFAULT_DEPLOYMENT_CONFIG.brand,
       logo: { ...DEFAULT_DEPLOYMENT_CONFIG.brand.logo },
       accent: {},
+      background: {},
     },
     defaults: { ...DEFAULT_DEPLOYMENT_CONFIG.defaults },
   };
@@ -205,35 +219,41 @@ export function parseDeploymentConfig(raw: unknown): {
     return result;
   };
   /** Without a usable `color` the whole entry is dropped. */
-  const accentEntry = (path: string, value: unknown): AccentEntry | undefined => {
-    const entry = section(path, value, ["color", "on", "soft"]);
+  const colorEntry = <K extends string>(path: string, value: unknown, optional: readonly K[]) => {
+    const entry = section(path, value, ["color", ...optional]);
     if (!entry) return undefined;
     const main = color(entry.color);
     if (main === null) {
       warnings.push(`${path}.color: expected a hex or oklch() colour, ignoring the entry`);
       return undefined;
     }
-    return {
-      color: main,
-      on: optionalColor(`${path}.on`, entry.on),
-      soft: optionalColor(`${path}.soft`, entry.soft),
-    };
+    const rest = Object.fromEntries(
+      optional.map((key) => [key, optionalColor(`${path}.${key}`, entry[key])]),
+    ) as Record<K, string | null>;
+    return { color: main, ...rest };
   };
 
-  // Keys are themes (all looks) and look names (one look).
-  const accent = section("brand.accent", brand?.accent, [...THEMES, ...LOOKS]);
-  const shared = {
-    light: accentEntry("brand.accent.light", accent?.light),
-    dark: accentEntry("brand.accent.dark", accent?.dark),
-  };
-  for (const look of LOOKS) {
-    const own = section(`brand.accent.${look}`, accent?.[look], [...THEMES]);
-    for (const theme of THEMES) {
-      // Precedence is per entry: mixing fields would pair colours nobody paired.
-      const entry = accentEntry(`brand.accent.${look}.${theme}`, own?.[theme]) ?? shared[theme];
-      if (entry) config.brand.accent[look] = { ...config.brand.accent[look], [theme]: entry };
+  /** Keys are themes (all looks) and look names (one look). */
+  const perLook = <K extends string>(field: string, value: unknown, optional: readonly K[]) => {
+    const result: PerLook<{ color: string } & Record<K, string | null>> = {};
+    const raw = section(field, value, [...THEMES, ...LOOKS]);
+    const shared = {
+      light: colorEntry(`${field}.light`, raw?.light, optional),
+      dark: colorEntry(`${field}.dark`, raw?.dark, optional),
+    };
+    for (const look of LOOKS) {
+      const own = section(`${field}.${look}`, raw?.[look], [...THEMES]);
+      for (const theme of THEMES) {
+        // Precedence is per entry: mixing fields would pair colours nobody paired.
+        const entry = colorEntry(`${field}.${look}.${theme}`, own?.[theme], optional);
+        const used = entry ?? shared[theme];
+        if (used) result[look] = { ...result[look], [theme]: used };
+      }
     }
-  }
+    return result;
+  };
+  config.brand.accent = perLook("brand.accent", brand?.accent, ["on", "soft"]);
+  config.brand.background = perLook("brand.background", brand?.background, ["sunken"]);
 
   const defaults = section("defaults", raw.defaults, Object.keys(DISPLAY_FIELDS));
   for (const [key, isValid] of Object.entries(DISPLAY_FIELDS)) {

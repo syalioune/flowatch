@@ -120,7 +120,7 @@ Single component `App()` that owns:
 - The `inspectorOpen` / `settingsOpen` modal flags.
 - The `conn` engine-connection probe (`api.ping()` on mount).
 - The `navCounts` polled for tasks and jobs.
-- Connection of `useTweaks` state to `<html>` `data-*` attributes (including `data-accent` while a palette is active) and the accent CSS variable. A configured brand accent is a separate `<style id="brand-accent">`, written once at startup by [src/lib/brand-accent.ts](../src/lib/brand-accent.ts).
+- Connection of `useTweaks` state to `<html>` `data-*` attributes (including `data-accent` while a palette is active) and the accent CSS variable. A configured brand accent is a separate `<style id="brand-accent">`, written once at startup by [src/lib/brand-accent.ts](../src/lib/brand-accent.ts). A configured page background is a second one, `<style id="brand-background">`, by [src/lib/brand-background.ts](../src/lib/brand-background.ts); palettes do not switch it off.
 
 Two important constant maps that must be updated when adding a screen:
 
