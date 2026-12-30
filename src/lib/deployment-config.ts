@@ -9,8 +9,11 @@
  *
  * The file format is a public contract: additive changes only within a major
  * version. `public/brand/flowatch.config.json` must equal the defaults below plus
- * `SHIPPED_BRAND_ASSETS`.
+ * `SHIPPED_BRAND_ASSETS` and the `brand.accent` entries copied from tokens.css, without
+ * `brand.background`: derived surfaces would not equal the ones in tokens.css.
  */
+
+import { parseColor } from "./contrast";
 
 export const LOOKS = ["editorial", "terminal", "industrial"] as const;
 export const THEMES = ["light", "dark"] as const;
@@ -24,12 +27,39 @@ export interface DisplayDefaults {
   showEndpoints: boolean;
 }
 
+export type Look = (typeof LOOKS)[number];
+export type Theme = (typeof THEMES)[number];
+
+/** A company accent for one look × theme (Story 41.5). */
+export interface AccentEntry {
+  color: string;
+  /** Text on the accent; `null` keeps the look's `--accent-fg`. */
+  on: string | null;
+  /** Tinted background; `null` derives it from the accent. */
+  soft: string | null;
+}
+
+/** A page background for one look × theme (Story 41.7). */
+export interface BackgroundEntry {
+  color: string;
+  /** Sidebar and insets; `null` derives it from `color`. */
+  sunken: string | null;
+}
+
+export type PerLook<Entry> = Partial<Record<Look, Partial<Record<Theme, Entry>>>>;
+export type AccentConfig = PerLook<AccentEntry>;
+export type BackgroundConfig = PerLook<BackgroundEntry>;
+
 export interface BrandConfig {
   name: string;
   showName: boolean;
   /** Resolved URLs; `null` means the bundled asset. */
   logo: { light: string | null; dark: string | null };
   favicon: string | null;
+  /** A look × theme without an entry keeps the Flowatch accent. */
+  accent: AccentConfig;
+  /** A look × theme without an entry keeps the look's own surfaces. */
+  background: BackgroundConfig;
 }
 
 export interface DeploymentConfig {
@@ -40,7 +70,14 @@ export interface DeploymentConfig {
 export const DEFAULT_DEPLOYMENT_CONFIG: DeploymentConfig = {
   // An omitted asset is `null`, not the shipped path: a company mount replaces
   // all of /brand/, so a shipped path would answer 404 there.
-  brand: { name: "Flowatch", showName: true, logo: { light: null, dark: null }, favicon: null },
+  brand: {
+    name: "Flowatch",
+    showName: true,
+    logo: { light: null, dark: null },
+    favicon: null,
+    accent: {},
+    background: {},
+  },
   defaults: { look: "editorial", theme: "light", density: "regular", showEndpoints: true },
 };
 
@@ -98,6 +135,8 @@ export function parseDeploymentConfig(raw: unknown): {
     brand: {
       ...DEFAULT_DEPLOYMENT_CONFIG.brand,
       logo: { ...DEFAULT_DEPLOYMENT_CONFIG.brand.logo },
+      accent: {},
+      background: {},
     },
     defaults: { ...DEFAULT_DEPLOYMENT_CONFIG.defaults },
   };
@@ -167,6 +206,54 @@ export function parseDeploymentConfig(raw: unknown): {
   if (rejectedLogo && light === null && dark === null) config.brand.showName = true;
 
   config.brand.favicon = asset("brand.favicon", brand?.favicon);
+
+  /** A colour string that is safe to put in a stylesheet, else null. */
+  const color = (value: unknown): string | null =>
+    typeof value === "string" && parseColor(value.trim()) ? value.trim() : null;
+  /** `on` and `soft` are optional: an unusable one behaves like a missing one. */
+  const optionalColor = (field: string, value: unknown): string | null => {
+    const result = color(value);
+    if (result === null && value !== undefined) {
+      warnings.push(`${field}: expected a hex or oklch() colour, ignored`);
+    }
+    return result;
+  };
+  /** Without a usable `color` the whole entry is dropped. */
+  const colorEntry = <K extends string>(path: string, value: unknown, optional: readonly K[]) => {
+    const entry = section(path, value, ["color", ...optional]);
+    if (!entry) return undefined;
+    const main = color(entry.color);
+    if (main === null) {
+      warnings.push(`${path}.color: expected a hex or oklch() colour, ignoring the entry`);
+      return undefined;
+    }
+    const rest = Object.fromEntries(
+      optional.map((key) => [key, optionalColor(`${path}.${key}`, entry[key])]),
+    ) as Record<K, string | null>;
+    return { color: main, ...rest };
+  };
+
+  /** Keys are themes (all looks) and look names (one look). */
+  const perLook = <K extends string>(field: string, value: unknown, optional: readonly K[]) => {
+    const result: PerLook<{ color: string } & Record<K, string | null>> = {};
+    const raw = section(field, value, [...THEMES, ...LOOKS]);
+    const shared = {
+      light: colorEntry(`${field}.light`, raw?.light, optional),
+      dark: colorEntry(`${field}.dark`, raw?.dark, optional),
+    };
+    for (const look of LOOKS) {
+      const own = section(`${field}.${look}`, raw?.[look], [...THEMES]);
+      for (const theme of THEMES) {
+        // Precedence is per entry: mixing fields would pair colours nobody paired.
+        const entry = colorEntry(`${field}.${look}.${theme}`, own?.[theme], optional);
+        const used = entry ?? shared[theme];
+        if (used) result[look] = { ...result[look], [theme]: used };
+      }
+    }
+    return result;
+  };
+  config.brand.accent = perLook("brand.accent", brand?.accent, ["on", "soft"]);
+  config.brand.background = perLook("brand.background", brand?.background, ["sunken"]);
 
   const defaults = section("defaults", raw.defaults, Object.keys(DISPLAY_FIELDS));
   for (const [key, isValid] of Object.entries(DISPLAY_FIELDS)) {

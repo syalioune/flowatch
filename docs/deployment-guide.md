@@ -119,7 +119,7 @@ docker run -p 5173:8080 -v "$PWD/brand:/usr/share/nginx/html/brand:ro" syalioune
 }
 ```
 
-`brand` sets the name and images. Each field is optional:
+`brand` sets the name, images, accent colour and page background. Each field is optional:
 
 | Field | Value | Built-in |
 |---|---|---|
@@ -127,6 +127,8 @@ docker run -p 5173:8080 -v "$PWD/brand:/usr/share/nginx/html/brand:ro" syalioune
 | `showName` | `false` shows the logo alone, with the name as its accessible name | `true` |
 | `logo` | `{ "light": "…", "dark": "…" }`, one per theme, shown 26 px high. One logo serves both themes | Flowatch mark |
 | `favicon` | Browser-tab icon (SVG, PNG or ICO) | Flowatch icon |
+| `accent` | Accent colour, see below | Flowatch accent of each look |
+| `background` | Page background, see below | Background of each look |
 
 ```json
 {
@@ -139,6 +141,60 @@ docker run -p 5173:8080 -v "$PWD/brand:/usr/share/nginx/html/brand:ro" syalioune
 ```
 
 Image paths are relative to `/brand/`, so put the files next to `flowatch.config.json`. They must stay on the same origin as the app: other origins, `data:`, `javascript:` and `blob:` values are rejected with a console warning and nothing is requested. A rejected logo is replaced by the other theme's logo, or by the built-in mark when neither is valid. A logo or favicon that cannot be loaded is replaced by the built-in one. With `showName: false`, the name is shown instead of a logo that cannot be loaded, and when no logo is valid (rejected value or misspelled key). Mounting over `/brand/` hides the shipped images, so list your own or leave the field out. The version tag beside the name is shown only with the Flowatch name and logos. The About tab always shows Flowatch, its version, licence and credits.
+
+`accent` sets the colour of buttons, focus rings and selected rows. Its keys are themes (`light`, `dark`: all three looks) and look names (`editorial`, `terminal`, `industrial`: that look only, per theme). Both forms may be used together:
+
+```json
+{
+  "brand": {
+    "accent": {
+      "light": { "color": "#0052cc", "on": "#ffffff" },
+      "dark": { "color": "#6ea8ff", "on": "#0b1a33" },
+      "terminal": { "dark": { "color": "oklch(80% 0.15 200)", "on": "#000", "soft": "#10303a" } }
+    }
+  }
+}
+```
+
+| Entry field | Value | When omitted |
+|---|---|---|
+| `color` | The accent. Required: without a valid one the whole entry is ignored | |
+| `on` | Text on the accent | The look's own text colour on accent |
+| `soft` | Tinted background, for example of selected rows | The accent mixed into the page background (12 % light, 18 % dark) |
+
+- Colours are `#rgb`, `#rrggbb` or `oklch(L C H)`, where `L` is a percentage or a number from 0 to 1 and `H` may end in `deg`. Transparency and named colours are not accepted.
+- A look's entry replaces the entry for all looks as a whole: fields are never mixed between the two.
+- A look and theme without an entry keeps the Flowatch accent.
+- The shipped `flowatch.config.json` lists Flowatch's own accent for every look. If you start from that file, remove those look entries, otherwise they take precedence over your `light` and `dark` entries.
+- The console shows a warning when text on the accent, the accent as text on the page background, or normal text on `soft` has a contrast below 4.5:1. The colour is applied anyway.
+- A user who picks another palette in the Tweaks panel sees that palette instead; choosing **Default** brings your accent back.
+
+`background` sets the page background, with the same keys, precedence and colour formats as `accent`. This example gives white pages in all three looks, with the colours of the French State's design system (DSFR):
+
+```json
+{
+  "brand": {
+    "accent": {
+      "light": { "color": "#000091", "on": "#ffffff", "soft": "#e3e3fd" },
+      "dark": { "color": "#8585f6", "on": "#000091", "soft": "#272747" }
+    },
+    "background": {
+      "light": { "color": "#ffffff", "sunken": "#f6f6f6" },
+      "dark": { "color": "#161616" }
+    }
+  }
+}
+```
+
+| Entry field | Value | When omitted |
+|---|---|---|
+| `color` | The page background. Required: without a valid one the whole entry is ignored | |
+| `sunken` | Sidebar and inset areas | Slightly darker than `color` (the same when `color` is black) |
+
+- Cards, hovered rows and borders always use shades derived from `color`. Text and status colours stay those of the look, so choose a light colour for `light` and a dark one for `dark`.
+- A look and theme without an entry keeps its own background. The shipped file has no `background`.
+- The console shows a warning when normal, secondary or muted text on the page, sidebar or cards, or the accent as text on the page, has a contrast below 4.5:1. Hovered rows and status colours are not checked. The colour is applied anyway.
+- The accent palettes in the Tweaks panel do not change the background.
 
 `defaults` sets the display settings users start with. Each field is optional:
 
