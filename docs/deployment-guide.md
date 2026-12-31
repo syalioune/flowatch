@@ -126,7 +126,7 @@ The file has two parts: `brand` (how Flowatch looks) and `defaults` (the display
 |---|---|---|
 | `name` | Product name, shown in the sidebar and in browser titles | `Flowatch` |
 | `showName` | `false` shows the logo alone, with the name as its accessible name | `true` |
-| `logo` | `{ "light": "…", "dark": "…" }`, one per theme, shown 26 px high beside the name. One logo serves both themes | Flowatch mark |
+| `logo` | `{ "light": "…", "dark": "…" }`, one per theme. One logo serves both themes. See the sizes below | Flowatch mark |
 | `favicon` | Browser-tab icon (SVG, PNG or ICO) | Flowatch icon |
 | `accent` | Accent colour, see [Accent colour](#accent-colour) | Flowatch accent of each look |
 | `background` | Page background, see [Page background](#page-background) | Background of each look |
@@ -134,10 +134,17 @@ The file has two parts: `brand` (how Flowatch looks) and `defaults` (the display
 **Image paths** are relative to `/brand/`, so put the images next to `flowatch.config.json`.
 
 - Images must come from the same origin as Flowatch. Other origins, `data:`, `javascript:` and `blob:` values are rejected with a console warning, and nothing is requested.
-- A rejected logo is replaced by the other theme's logo, or by the Flowatch mark when neither is valid.
-- A logo or favicon that cannot be loaded is replaced by the Flowatch one.
-- With `showName: false` and no `logo` field, the sidebar shows the Flowatch mark alone. Set a `logo` too.
-- With `showName: false`, the name is shown instead of a logo that cannot be loaded, and when no logo is valid (rejected value or misspelled key).
+- A favicon that is rejected or cannot be loaded is replaced by the Flowatch one.
+- A logo is shown up to 26 px high. Beside the name it is at most 120 px wide; with `showName: false` it can use the width of the sidebar (about 200 px). A wider logo is scaled down.
+
+When a logo is missing or not usable, the sidebar shows:
+
+| Case | With the name (`showName: true`) | With `showName: false` |
+|---|---|---|
+| No `logo` field | The Flowatch mark | The Flowatch mark alone. Set a `logo` too |
+| One theme's logo is rejected | The other theme's logo | The other theme's logo |
+| No logo is valid (rejected value or misspelled key) | The Flowatch mark | The Flowatch mark and the name |
+| A logo cannot be loaded | The Flowatch mark | The name alone |
 
 The sidebar shows the Flowatch version number only with the Flowatch name and logos. **Settings → About** always shows Flowatch, its version, licence and credits.
 
@@ -153,7 +160,7 @@ The sidebar shows the Flowatch version number only with the Flowatch name and lo
 **Your defaults and the user's choices:**
 
 - A setting that a user has changed stays theirs. The other settings follow your defaults, also when you change them later.
-- **Reset to defaults** in the Tweaks panel discards a user's choices.
+- **Reset to defaults** in the Tweaks panel discards a user's choices and returns to your defaults.
 - One exception applies when upgrading from a version without `defaults`: that version did not record which settings a user had changed, so a saved setting equal to the Flowatch default follows your default.
 
 `showEndpoints: false` is a display preference, **not access control**. The calls to the engine still run, the API Inspector still lists them, and users can switch the references back on. Protect your data in the Flowable engine or your gateway.
@@ -241,7 +248,7 @@ If you start from this file:
 }
 ```
 
-With `showName: false`, the logo can use the whole width of the sidebar. The name is still used in browser titles.
+With `showName: false`, the name is still used in browser titles.
 
 ### Accent colour
 
@@ -265,7 +272,7 @@ With `showName: false`, the logo can use the whole width of the sidebar. The nam
 | `on` | Text on the accent | The look's own text colour on accent |
 | `soft` | Tinted background, for example of selected rows | The accent mixed into the page background (12 % light, 18 % dark) |
 
-- Colours are `#rgb`, `#rrggbb` or `oklch(L C H)`, where `L` is a percentage or a number from 0 to 1 and `H` may end in `deg`. Transparency and named colours are not accepted.
+- Colours are `#rgb`, `#rrggbb` or `oklch(L C H)`, where `L` is a percentage or a number from 0 to 1, `C` is a plain number (no percentage) and `H` is a number of degrees that may end in `deg`. Transparency and named colours are not accepted.
 - A look's entry replaces the entry for all looks as a whole. Fields are never mixed between the two.
 - A look and theme without an entry keeps the Flowatch accent.
 - The console shows a warning when text on the accent, the accent as text on the page background, or normal text on `soft` has a contrast below 4.5:1. The colour is applied anyway.
@@ -305,7 +312,12 @@ With `showName: false`, the logo can use the whole width of the sidebar. The nam
 In all cases:
 
 - The files are **public**: anyone who can open Flowatch can read them. **Never put credentials in them.**
-- nginx runs as uid 101, which needs read access to the directory and the files (`chmod 755` for the directory, `chmod 644` for the files).
+- Put all files directly in the directory, without subdirectories. In file names, use only letters, digits, `-`, `_` and `.`. Kubernetes needs both rules.
+
+When you mount a directory with Docker or Docker Compose:
+
+- nginx runs as uid 101 in the image. It needs read access to the directory and the files (`chmod 755` for the directory, `chmod 644` for the files).
+- Docker does not update an image that is already on your machine. If it is older than 1.1.0, get a newer one first: `docker pull syalioune/flowatch`, or `docker compose --profile flowatch pull flowatch` with Compose.
 
 #### Docker
 
@@ -332,7 +344,7 @@ chmod 644 brand/*
 docker compose --profile flowatch up -d
 ```
 
-Open `http://localhost:5173`. Keep this port: the bundled engine only accepts requests from it, unless you change `ALLOWED_ORIGIN`.
+Open exactly `http://localhost:5173`. The bundled engine accepts browser requests from this address only, so `http://127.0.0.1:5173` or a server name does not work. To use another address, set `ALLOWED_ORIGIN` to it (scheme, host and port).
 
 #### Kubernetes
 
@@ -368,7 +380,7 @@ spec:
 
 #### Static host
 
-If you serve the built files yourself (see [Production deployment](#production-deployment)), edit `dist/brand/` after the build. You do not need to build again.
+If you serve the built files yourself (see [Production deployment](#production-deployment)), edit `dist/brand/` after the build. You do not need to build again. Each new build, for example for an upgrade, replaces `dist/brand/` with the shipped files: keep your own copy and put it back after every build.
 
 Your server must meet these requirements:
 
@@ -379,15 +391,21 @@ Your server must meet these requirements:
 
 ### Troubleshooting and limits
 
-Open the browser console. Flowatch warnings about this file start with `[flowatch] flowatch.config.json:`. They name the field and never show its value.
+Open the browser console. Flowatch warnings about this file start with `[flowatch] flowatch.config.json:`. They never show the value of a field.
 
 | What you see | Cause |
 |---|---|
-| Flowatch defaults and no warning | The file is missing, or nginx cannot enter the directory |
+| Flowatch defaults and no warning | The file is missing, nginx cannot enter the directory, or the image is older than 1.1.0 |
 | `not loaded (HTTP 403)` | nginx can enter the directory but cannot read the file |
+| `not loaded (HTTP …)` with another number | The web server or a proxy answered with that error |
+| `not loaded (request failed)` | A network error, or a proxy redirected the request to another origin, for example to a login page |
 | `not loaded (not valid JSON)` | The file has a syntax error, or the server answers a missing file with `index.html`. The whole file is ignored |
 | `not loaded (timed out)` | The file was not received within one second |
-| A warning that names a field | That field is unknown or invalid. The other fields still apply |
+| `unknown field`, `expected …` or `invalid value` after a field name | That field is misspelled or its value is not accepted. The other fields still apply |
+| `could not be loaded` after `brand.logo` or `brand.favicon` | The image is missing, not readable or not a valid image |
+| `needs 4.5:1` | The contrast of a colour is low. The colour is applied anyway |
+| Your `defaults` do not apply in one browser | The user of that browser has changed these settings. **Reset to defaults** in the Tweaks panel removes the changes |
+| Your `accent` does not apply | The file still has the shipped `editorial`, `terminal` or `industrial` entries, or the user picked another palette |
 
 ## Production deployment
 
