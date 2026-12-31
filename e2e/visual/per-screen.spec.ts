@@ -497,6 +497,15 @@ for (const screen of SCREENS) {
     }
 
     await page.evaluate(() => document.fonts.ready);
+    // A <select> laid out before its web font arrives keeps its text 1 px off
+    // (`font-display: swap`). Lay them out again so the position is always the same.
+    await page.evaluate(() => {
+      for (const select of document.querySelectorAll("select")) {
+        select.style.display = "none";
+        select.getBoundingClientRect();
+        select.style.removeProperty("display");
+      }
+    });
     // Both themed logos load at startup (Story 41.4).
     await expect
       .poll(() =>

@@ -43,10 +43,14 @@ async function selectedRowBackground(page: Page) {
   return row.locator("td").first();
 }
 
-/** `.select:focus` draws the focus ring with the accent. */
+/**
+ * `.select:focus` draws the focus ring with the accent. The modeler toolbar always
+ * has a select; the list pager has none on an empty engine, as in CI.
+ */
 async function focusedSelect(page: Page) {
-  await page.locator('a[href="/tasks"]').click();
-  const select = page.locator("select.select").first();
+  await page.locator('a[href="/bpmn"]').click();
+  const select = page.getByTestId("bpmn-definition-dropdown");
+  await expect(select).toBeVisible();
   await select.focus();
   return select;
 }
