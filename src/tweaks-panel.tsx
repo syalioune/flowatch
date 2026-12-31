@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import React from "react";
+import {
+  readTweakChoices,
+  resetTweakChoices,
+  saveTweakChoices,
+  type TweakChoices,
+  type TweakValues,
+} from "./lib/tweaks-storage";
 
 const __TWEAKS_STYLE = `
   .twk-panel{position:fixed;right:16px;bottom:16px;z-index:2147483646;width:280px;
@@ -126,61 +133,34 @@ type SetTweakFn<T> = {
   (edits: Partial<T>): void;
 };
 
-// Story 17.2: persist tweak values across reloads under the project's
-// `flowatch.<surface>.v1` convention. Pattern P-007 (theming hooks) is only
-// complete when the operator's chosen Look / Theme / Density / Accent
-// survives a reload — pre-17.2 they reset to defaults on every mount.
-const TWEAKS_STORAGE_KEY = "flowatch.tweaks.v1";
-
-function readStoredTweaks<T extends Record<string, unknown>>(defaults: T): T {
-  try {
-    const raw = localStorage.getItem(TWEAKS_STORAGE_KEY);
-    if (!raw) return defaults;
-    const parsed = JSON.parse(raw) as unknown;
-    if (parsed === null || typeof parsed !== "object") return defaults;
-    // Merge stored over defaults so (a) unknown stored keys (deprecated
-    // tweaks) are dropped, (b) newly-added default keys take effect on
-    // first load after upgrade. Only known keys carry over.
-    const merged = { ...defaults };
-    for (const key of Object.keys(defaults) as Array<keyof T>) {
-      const v = (parsed as Record<string, unknown>)[key as string];
-      if (v !== undefined) (merged as Record<string, unknown>)[key as string] = v;
-    }
-    return merged;
-  } catch {
-    return defaults;
-  }
+function announceTweaks(edits: TweakChoices): void {
+  window.parent.postMessage({ type: "__edit_mode_set_keys", edits } satisfies TweaksMessage, "*");
+  window.dispatchEvent(new CustomEvent("tweakchange", { detail: edits }));
 }
 
-export function useTweaks<T extends Record<string, unknown>>(defaults: T): [T, SetTweakFn<T>] {
-  // Lazy-init: read once on mount. Subsequent reloads pick up the latest
-  // persisted value; localStorage is the source of truth between sessions.
-  const [values, setValues] = React.useState<T>(() => readStoredTweaks(defaults));
-  const setTweak = React.useCallback<SetTweakFn<T>>(
-    ((keyOrEdits: keyof T | Partial<T>, val?: T[keyof T]) => {
-      const edits: Partial<T> =
-        typeof keyOrEdits === "object" && keyOrEdits !== null
-          ? (keyOrEdits as Partial<T>)
-          : ({ [keyOrEdits as keyof T]: val } as Partial<T>);
-      setValues((prev) => {
-        const next = { ...prev, ...edits };
-        try {
-          localStorage.setItem(TWEAKS_STORAGE_KEY, JSON.stringify(next));
-        } catch {
-          // localStorage may throw (private mode, quota exceeded) — swallow;
-          // the in-memory state still reflects the change for the session.
-        }
-        return next;
-      });
-      window.parent.postMessage(
-        { type: "__edit_mode_set_keys", edits } satisfies TweaksMessage,
-        "*",
-      );
-      window.dispatchEvent(new CustomEvent("tweakchange", { detail: edits }));
-    }) as SetTweakFn<T>,
+/**
+ * Effective display settings: the user's stored choices over `defaults`
+ * (Story 41.3). Only what the user changes is saved.
+ */
+export function useTweaks(
+  defaults: TweakValues,
+): [TweakValues, SetTweakFn<TweakValues>, () => void] {
+  const [choices, setChoices] = React.useState<TweakChoices>(readTweakChoices);
+  const setTweak = React.useCallback<SetTweakFn<TweakValues>>(
+    ((keyOrEdits: keyof TweakValues | TweakChoices, val?: unknown) => {
+      const edits = (
+        typeof keyOrEdits === "object" ? keyOrEdits : { [keyOrEdits]: val }
+      ) as TweakChoices;
+      setChoices((prev) => saveTweakChoices(edits, prev));
+      announceTweaks(edits);
+    }) as SetTweakFn<TweakValues>,
     [],
   );
-  return [values, setTweak];
+  const resetTweaks = () => {
+    setChoices(resetTweakChoices());
+    announceTweaks(defaults);
+  };
+  return [{ ...defaults, ...choices }, setTweak, resetTweaks];
 }
 
 interface TweaksPanelProps {

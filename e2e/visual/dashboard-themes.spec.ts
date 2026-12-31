@@ -154,7 +154,7 @@ for (const look of LOOKS) {
         //    persistence for tweaks; we want a clean per-test baseline.
         await page.evaluate(
           ({ look, theme, density }: { look: Look; theme: Theme; density: Density }) => {
-            localStorage.removeItem("flowatch.tweaks.v1");
+            localStorage.removeItem("flowatch.tweaks.v2");
             document.documentElement.dataset.look = look;
             document.documentElement.dataset.theme = theme;
             document.documentElement.dataset.density = density;
@@ -175,6 +175,9 @@ for (const look of LOOKS) {
               animation: none !important;
               caret-color: transparent !important;
             }
+            /* The version tag changes on every release, and so does its width:
+               a mask would still differ (Story 41.4). */
+            .brand-tag { visibility: hidden !important; }
           `,
         });
 
@@ -192,6 +195,17 @@ for (const look of LOOKS) {
         //    second — producing flake on the kpi-val numerals (which use
         //    var(--font-display)).
         await page.evaluate(() => document.fonts.ready);
+        // Both themed logos load at startup (Story 41.4).
+        await expect
+          .poll(() =>
+            page
+              .locator(".brand-mark img")
+              .evaluateAll(
+                (imgs) =>
+                  imgs.length > 0 && imgs.every((i) => (i as HTMLImageElement).naturalWidth > 0),
+              ),
+          )
+          .toBe(true);
 
         // 6. Visual snapshot — small tolerance to absorb font-rendering
         //    subpixel jitter. See the file header for the AC-7 deviation

@@ -1,6 +1,6 @@
 # Flowatch Documentation Index
 
-_Generated: 2026-05-11 by `bmad-document-project` (deep scan). Last updated: 2026-12-28._
+_Generated: 2026-05-11 by `bmad-document-project` (deep scan). Last updated: 2026-12-30._
 
 ## Project overview
 
@@ -31,7 +31,7 @@ _Generated: 2026-05-11 by `bmad-document-project` (deep scan). Last updated: 202
 - [Advanced server-side filters](./advanced-filters.md) — filter behaviour and engine compatibility on `/instances` and `/tasks`
 - [Component inventory](./component-inventory.md) — React components catalogued _(snapshot: 2026-05-11; many new components added since)_
 - [Development guide](./development-guide.md) — setup, build, run, conventions
-- [Deployment guide](./deployment-guide.md) — Docker stack, native CORS, prod notes
+- [Deployment guide](./deployment-guide.md) — Docker stack, native CORS, [branding and display defaults](./deployment-guide.md#branding-and-display-defaults), prod notes
 - [API contracts](./api-contracts.md) — Flowable REST wrappers exported by `api.ts`
 - [Compatibility matrix](./compat.md) — which PRD FRs are viable against `flowable-rest:7.2.0`
 - [Runtime caveats](./runtime-caveats.md) — browser/API quirks that produced real review patches

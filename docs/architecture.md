@@ -95,7 +95,7 @@ Read via `api.config()`, mutated via `api.setConfig({...})`. See [src/api.js:5-2
 In-memory state worth knowing about:
 
 - **`API_LOG`** ([src/api.ts](../src/api.ts)) — exported array, capped at 60 entries, newest first. Used by the Inspector. Cleared only when the page reloads.
-- **Tweaks** ([src/tweaks-panel.tsx](../src/tweaks-panel.tsx) `useTweaks`) — UI look/theme/density/accent, persisted to `localStorage` separately by the tweaks panel.
+- **Tweaks** ([src/tweaks-panel.tsx](../src/tweaks-panel.tsx) `useTweaks`) — UI look/theme/density/accent/endpoint visibility. Only the user's own choices are persisted to `localStorage` (`flowatch.tweaks.v2`), over the deployment's `defaults`.
 
 ## API design
 
@@ -181,9 +181,9 @@ See [src/styles/](../src/styles/) and the **Design system** section of [CLAUDE.m
 - Three looks: `editorial`, `terminal`, `industrial` (typography + accent character differ).
 - Two themes: `light`, `dark`.
 - Three densities: `compact`, `regular`, `comfy` (row heights / paddings).
-- Accent palettes (OKLCH): `default`, `cobalt`, `emerald`, `amber`, `magenta`. Active palette sets `--accent` inline on `<html>` via `ACCENT_PALETTES` in [src/app.tsx](../src/app.tsx).
+- Accent palettes (OKLCH): `default`, `cobalt`, `emerald`, `amber`, `magenta`. Active palette sets `--accent` inline on `<html>` via `ACCENT_PALETTES` in [src/lib/display-prefs.ts](../src/lib/display-prefs.ts).
 
-The TweaksPanel sets these preferences; `<App/>`'s effect block in [src/app.tsx](../src/app.tsx) writes them to `<html>` as `data-look`, `data-theme`, `data-density` and `data-endpoints`, and sets the accent. `data-endpoints` shows or hides REST endpoint references. It is a display preference, not an access control.
+The TweaksPanel sets these preferences; `applyDisplayPrefs` in [src/lib/display-prefs.ts](../src/lib/display-prefs.ts), called before the first render and by `<App/>`, writes them to `<html>` as `data-look`, `data-theme`, `data-density` and `data-endpoints`, and sets the accent. `data-endpoints` shows or hides REST endpoint references. It is a display preference, not an access control.
 
 ## Integration with Flowable
 

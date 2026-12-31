@@ -11,7 +11,7 @@
 # at any reachable Flowable backend via Settings (persisted to localStorage
 # by the running app). The only server-side configuration is optional: mount a
 # directory at /usr/share/nginx/html/brand, readable by uid 101, to replace
-# flowatch.config.json (product name).
+# flowatch.config.json (brand and display defaults) and the brand images.
 #
 # Base images are digest-pinned per NFR-26 (no floating tags). Dependabot's
 # `docker` ecosystem (.github/dependabot.yml) bumps these weekly; the

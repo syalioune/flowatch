@@ -47,7 +47,7 @@ describe("EndpointCaption", () => {
 describe("display.css", () => {
   const css = readFileSync(join(__dirname, "..", "styles", "display.css"), "utf-8");
 
-  it("hides the chips, caption text and drawer block, and only those", () => {
+  it("hides the chips, caption text, drawer block and other theme's logo, and only those", () => {
     const hiding = [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)]
       .filter(([, , body]) => /display:\s*none/.test(body ?? ""))
       .flatMap(([, selectors]) => (selectors ?? "").split(",").map((s) => s.trim()));
@@ -55,6 +55,8 @@ describe("display.css", () => {
       'html[data-endpoints="hidden"] .page-head-endpoints',
       'html[data-endpoints="hidden"] .endpoint-caption-text',
       'html[data-endpoints="hidden"] .endpoint-block',
+      'html[data-theme="dark"] .brand-logo-light',
+      'html:not([data-theme="dark"]) .brand-logo-dark',
     ]);
   });
 });

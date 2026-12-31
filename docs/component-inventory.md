@@ -16,7 +16,7 @@ All React components in Flowatch, grouped by responsibility. Every component is 
 | `Toaster`         | Single global toast surface. Listens for a custom event from `toast()`.                            |
 | `toast(detail)`   | Imperative helper — dispatches the event the `Toaster` listens for.                                |
 | `Icon`            | SVG sprite resolver (`name`, `size`).                                                              |
-| `Logo`, `Mark`    | Flowatch brand marks.                                                                               |
+| `Logo`            | Sidebar brand (`BrandLogo.tsx`): logo, name, version tag.                                                             |
 | `EndpointChip`    | Method-coloured pill rendering `METHOD path`. Clicking opens the Inspector.                        |
 | `EndpointRow`     | Container for a row of `EndpointChip`s (used by `PageHead`).                                       |
 | `fmtTime(iso)`    | Helper — relative/short human time.                                                                |
@@ -93,12 +93,12 @@ The tweaks panel is a floating, dev-time design control surface. It is **always 
 
 | Export             | Purpose                                                                                   |
 | ------------------ | ----------------------------------------------------------------------------------------- |
-| `useTweaks(defaults)` | Hook that persists `{ look, theme, density, accent, showEndpoints }` to `localStorage` and returns `[state, setOne]`. |
+| `useTweaks(defaults)` | Hook over `{ look, theme, density, accent, showEndpoints }`: persists only the user's choices (`flowatch.tweaks.v2`) over the given defaults and returns `[state, setOne, reset]`. |
 | `TweaksPanel`      | The floating container, renders children inside a styled draggable panel.                  |
 | `TweakSection`     | Section header + grouped rows.                                                             |
 | `TweakRow`         | Single labeled row, inline or stacked.                                                     |
 | `TweakRadio`       | Radio-segmented control (used for Look / Theme / Density).                                 |
-| `TweakSelect`      | Dropdown (used for Accent palette).                                                        |
+| `TweakSelect`      | Dropdown (used for Accent palette). A palette other than Default sets `data-accent` on `<html>`, which switches the configured brand accent off. |
 | `TweakSlider`      | Range slider with units (not currently wired in `App`).                                    |
 | `TweakToggle`      | Labelled switch (used for **Show endpoints**, a display preference, not an access control).                                             |
 | `TweakText`        | Text input.                                                                                |
@@ -120,7 +120,7 @@ Single component `App()` that owns:
 - The `inspectorOpen` / `settingsOpen` modal flags.
 - The `conn` engine-connection probe (`api.ping()` on mount).
 - The `navCounts` polled for tasks and jobs.
-- Connection of `useTweaks` state to `<html>` `data-*` attributes and the accent CSS variable.
+- Connection of `useTweaks` state to `<html>` `data-*` attributes (including `data-accent` while a palette is active) and the accent CSS variable. A configured brand accent is a separate `<style id="brand-accent">`, written once at startup by [src/lib/brand-accent.ts](../src/lib/brand-accent.ts). A configured page background is a second one, `<style id="brand-background">`, by [src/lib/brand-background.ts](../src/lib/brand-background.ts); palettes do not switch it off.
 
 Two important constant maps that must be updated when adding a screen:
 

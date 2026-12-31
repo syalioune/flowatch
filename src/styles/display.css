@@ -36,3 +36,45 @@ html[data-endpoints="hidden"] .endpoint-block {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Story 41.4 (FR-67): configured logo. The height is fixed, the width follows. */
+.brand {
+  gap: 8px;
+}
+
+.brand-mark {
+  width: auto;
+  max-width: 120px;
+}
+
+.brand-mark-solo {
+  max-width: 100%;
+}
+
+.brand-mark img {
+  display: block;
+  height: 26px;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+/* A long version shortens the tag, never the name. The tag only comes with the
+   name "Flowatch", so long company names still shrink. */
+.brand-name:has(~ .brand-tag) {
+  flex-shrink: 0;
+}
+
+.brand-tag {
+  min-width: 0;
+  flex-shrink: 1000;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  letter-spacing: 0;
+}
+
+/* Pattern P-007: the theme attribute picks the logo, without React. */
+html[data-theme="dark"] .brand-logo-light,
+html:not([data-theme="dark"]) .brand-logo-dark {
+  display: none;
+}

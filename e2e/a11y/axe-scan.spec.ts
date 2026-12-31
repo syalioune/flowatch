@@ -16,7 +16,7 @@
  * src/styles/tokens.css and src/routes/. See the Story 32.1 spec preamble.)
  *
  * The look/theme is seeded BEFORE first paint via `page.addInitScript`, writing
- * BOTH the `flowatch.tweaks.v1` localStorage key (Pattern P-007, owned by
+ * BOTH the `flowatch.tweaks.v2` localStorage key (Pattern P-007, owned by
  * `useTweaks` in src/tweaks-panel.tsx) AND the `<html data-look/data-theme>`
  * attributes directly — belt-and-braces so axe's contrast rules evaluate
  * against the actually-rendered tokens regardless of mount timing.
@@ -100,10 +100,10 @@ async function seedLookTheme(page: Page, look: Look, theme: Theme): Promise<void
   await page.addInitScript(
     ({ look, theme }) => {
       try {
-        const raw = window.localStorage.getItem("flowatch.tweaks.v1");
+        const raw = window.localStorage.getItem("flowatch.tweaks.v2");
         const parsed = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
         window.localStorage.setItem(
-          "flowatch.tweaks.v1",
+          "flowatch.tweaks.v2",
           JSON.stringify({ ...parsed, look, theme }),
         );
       } catch {

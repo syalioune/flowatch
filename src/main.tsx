@@ -2,11 +2,16 @@
 
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import ReactDOM from "react-dom/client";
-import { loadDeploymentConfig } from "./lib/deployment-config";
+import { applyFavicon } from "./lib/brand";
+import { applyBrandAccent } from "./lib/brand-accent";
+import { applyBrandBackground } from "./lib/brand-background";
+import { getDeploymentConfig, loadDeploymentConfig } from "./lib/deployment-config";
+import { applyDisplayPrefs } from "./lib/display-prefs";
 import { onRouterLoad } from "./lib/filters/list-loader";
 import { installStrategyForActiveConnection } from "./lib/install-auth-strategy";
 import { resolveOidcProviderConfig } from "./lib/oidc-accessor";
 import { loadConnections, setActiveConnection } from "./lib/saved-connections";
+import { BUILT_IN_TWEAKS, readTweakChoices } from "./lib/tweaks-storage";
 // Self-hosted IBM Plex faces must register before any layout-affecting CSS.
 import "./styles/fonts.css";
 import "./lib/route-meta";
@@ -80,9 +85,18 @@ installStrategyForActiveConnection();
 
 // The first render waits for the deployment configuration (Story 41.2), at most
 // one second, so the brand never changes on screen. No top-level await: the
-// default build target rejects it.
+// default build target rejects it. The display settings are applied before
+// mounting (Story 41.3), so built-in colours never show before the configured ones.
 async function render(el: HTMLElement) {
   await loadDeploymentConfig();
+  applyBrandBackground();
+  applyBrandAccent();
+  applyFavicon(); // not awaited: a slow icon must not delay the first render
+  applyDisplayPrefs({
+    ...BUILT_IN_TWEAKS,
+    ...getDeploymentConfig().defaults,
+    ...readTweakChoices(),
+  });
   const tree = <RouterProvider router={router} />;
   const oidcCfg = resolveOidcProviderConfig();
   if (oidcCfg) {

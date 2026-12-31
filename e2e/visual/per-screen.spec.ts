@@ -461,13 +461,13 @@ for (const screen of SCREENS) {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.addInitScript(() => {
       try {
-        localStorage.removeItem("flowatch.tweaks.v1");
+        localStorage.removeItem("flowatch.tweaks.v2");
       } catch {}
     });
     await page.goto(screen.path);
 
     await page.evaluate(() => {
-      localStorage.removeItem("flowatch.tweaks.v1");
+      localStorage.removeItem("flowatch.tweaks.v2");
       document.documentElement.dataset.look = "editorial";
       document.documentElement.dataset.theme = "light";
       document.documentElement.dataset.density = "regular";
@@ -481,6 +481,9 @@ for (const screen of SCREENS) {
           animation: none !important;
           caret-color: transparent !important;
         }
+        /* The version tag changes on every release, and so does its width:
+           a mask would still differ (Story 41.4). */
+        .brand-tag { visibility: hidden !important; }
       `,
     });
 
@@ -494,6 +497,26 @@ for (const screen of SCREENS) {
     }
 
     await page.evaluate(() => document.fonts.ready);
+    // A <select> laid out before its web font arrives keeps its text 1 px off
+    // (`font-display: swap`). Lay them out again so the position is always the same.
+    await page.evaluate(() => {
+      for (const select of document.querySelectorAll("select")) {
+        select.style.display = "none";
+        select.getBoundingClientRect();
+        select.style.removeProperty("display");
+      }
+    });
+    // Both themed logos load at startup (Story 41.4).
+    await expect
+      .poll(() =>
+        page
+          .locator(".brand-mark img")
+          .evaluateAll(
+            (imgs) =>
+              imgs.length > 0 && imgs.every((i) => (i as HTMLImageElement).naturalWidth > 0),
+          ),
+      )
+      .toBe(true);
 
     await expect(page).toHaveScreenshot({ maxDiffPixels: 700, threshold: 0 });
   });

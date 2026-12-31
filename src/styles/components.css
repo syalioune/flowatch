@@ -58,13 +58,10 @@
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
   padding: 14px 16px 12px;
   border-bottom: 1px solid var(--line);
 }
 .brand-mark {
-  width: 26px;
-  height: 26px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -81,7 +78,6 @@
   font-family: var(--font-mono);
   font-size: 10px;
   color: var(--fg-mute);
-  letter-spacing: 0.04em;
 }
 
 /* ── Sidebar nav ───────────────────────────────────────────────────── */
@@ -469,7 +465,7 @@
 .btn[data-variant="danger-strong"] {
   background: var(--bad);
   border-color: var(--bad);
-  color: var(--accent-fg);
+  color: var(--bad-contrast);
 }
 .btn[data-variant="danger-strong"]:hover:not(:disabled) {
   filter: brightness(1.05);

@@ -18,7 +18,7 @@
 // If a future density variant adds colour, the test scope expands to 24
 // combinations (8 × 3) and this header comment is the migration target.
 //
-// The OKLCH ACCENT_PALETTES at src/app.tsx are operator-pickable at
+// The OKLCH ACCENT_PALETTES at src/lib/display-prefs.ts are operator-pickable at
 // runtime; the audit covers the DEFAULT --accent per look × theme block
 // only.
 //
@@ -40,6 +40,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { contrastRatio, parseColor, toHex as rgbHex, type Srgb } from "../lib/contrast";
 
 const TOKEN_SOURCE_CANDIDATES = ["src/styles/tokens.css", "src/styles.css"];
 
@@ -52,6 +53,7 @@ const PAIRS: Pair[] = [
   { fgVar: "--fg-soft", bgVar: "--bg", label: "soft on page" },
   { fgVar: "--fg-mute", bgVar: "--bg", label: "mute on page" },
   { fgVar: "--accent-fg", bgVar: "--accent", label: "accent-fg on accent" },
+  { fgVar: "--bad-contrast", bgVar: "--bad", label: "text on destructive button" },
 ];
 
 const AA_BODY = 4.5;
@@ -93,102 +95,15 @@ const EXCEPTIONS: Array<{
 }> = [];
 
 // ─────────────────────────────────────────────────────────────────────────
-// Helpers — OKLCH/hex/rgb parsing + WCAG luminance + contrast ratio
+// Helpers — colour maths lives in src/lib/contrast.ts (Story 41.5)
 // ─────────────────────────────────────────────────────────────────────────
 
-type Srgb = { r: number; g: number; b: number };
-
-/** Linear-sRGB → sRGB (gamma encode) → [0, 255] integer. */
-function linearToSrgb255(c: number): number {
-  const clamped = Math.max(0, Math.min(1, c));
-  const encoded = clamped <= 0.0031308 ? clamped * 12.92 : 1.055 * clamped ** (1 / 2.4) - 0.055;
-  return Math.round(Math.max(0, Math.min(1, encoded)) * 255);
-}
-
-/**
- * OKLCH → sRGB via OKLab → linear-sRGB.
- * Reference: Björn Ottosson — https://bottosson.github.io/posts/oklab/
- * CSS Color Module 4 — https://www.w3.org/TR/css-color-4/#color-conversion-code
- */
-function oklchToSrgb(L: number, C: number, hDeg: number): Srgb {
-  const hRad = (hDeg * Math.PI) / 180;
-  const a = C * Math.cos(hRad);
-  const b = C * Math.sin(hRad);
-
-  // OKLab → linear LMS (cube)
-  const lCube = L + 0.3963377774 * a + 0.2158037573 * b;
-  const mCube = L - 0.1055613458 * a - 0.0638541728 * b;
-  const sCube = L - 0.0894841775 * a - 1.291485548 * b;
-  const lLin = lCube ** 3;
-  const mLin = mCube ** 3;
-  const sLin = sCube ** 3;
-
-  // Linear LMS → linear sRGB
-  const rLin = 4.0767416621 * lLin - 3.3077115913 * mLin + 0.2309699292 * sLin;
-  const gLin = -1.2684380046 * lLin + 2.6097574011 * mLin - 0.3413193965 * sLin;
-  const bLin = -0.0041960863 * lLin - 0.7034186147 * mLin + 1.707614701 * sLin;
-
-  return { r: linearToSrgb255(rLin), g: linearToSrgb255(gLin), b: linearToSrgb255(bLin) };
-}
-
-function parseHexToSrgb(hex: string): Srgb {
-  const h = hex.replace("#", "");
-  const expanded = h.length === 3 ? h.replace(/./g, (c) => c + c) : h.padEnd(6, "0");
-  const n = Number.parseInt(expanded.slice(0, 6), 16);
-  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
-}
-
-/**
- * Parse any CSS colour literal currently used in tokens.css to sRGB.
- * Supports: oklch(L% C H), oklch(L% C H / α), #RGB, #RRGGBB, rgb(r g b),
- * rgb(r, g, b), and the bare "#fff" / "#000" hex shorthand.
- * Throws on anything else (currentColor, transparent, var(...)) so the
- * test fails loudly rather than silently coercing to 0,0,0.
- */
+/** Parse a tokens.css colour; throws so the audit never coerces a miss to black. */
 function tokenToSrgb(value: string): Srgb {
-  const v = value.trim();
-
-  // OKLCH: oklch(L% C H) or oklch(L% C H / α) — alpha is ignored for the audit.
-  const oklchMatch = v.match(
-    /^oklch\(\s*([0-9.]+)%\s+([0-9.]+)\s+(-?[0-9.]+)(?:\s*\/\s*[0-9.%]+)?\s*\)$/i,
-  );
-  if (oklchMatch) {
-    const L = Number.parseFloat(oklchMatch[1] ?? "") / 100;
-    const C = Number.parseFloat(oklchMatch[2] ?? "");
-    const h = Number.parseFloat(oklchMatch[3] ?? "");
-    return oklchToSrgb(L, C, h);
-  }
-
-  if (v.startsWith("#")) return parseHexToSrgb(v);
-
-  // rgb(r g b) or rgb(r, g, b) — space and comma forms.
-  const rgbMatch = v.match(/^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)(?:[\s,/]+[0-9.]+%?)?\s*\)$/i);
-  if (rgbMatch) {
-    return {
-      r: Number.parseInt(rgbMatch[1] ?? "0", 10),
-      g: Number.parseInt(rgbMatch[2] ?? "0", 10),
-      b: Number.parseInt(rgbMatch[3] ?? "0", 10),
-    };
-  }
-
-  throw new Error(`WCAG audit: unsupported token value "${value}"`);
-}
-
-/** WCAG relative luminance. https://www.w3.org/TR/WCAG21/#dfn-relative-luminance */
-function relativeLuminance({ r, g, b }: Srgb): number {
-  const linearize = (c8: number): number => {
-    const c = c8 / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * linearize(r) + 0.7152 * linearize(g) + 0.0722 * linearize(b);
-}
-
-/** WCAG contrast ratio (1.0 to 21.0). */
-function contrastRatio(fg: Srgb, bg: Srgb): number {
-  const lFg = relativeLuminance(fg);
-  const lBg = relativeLuminance(bg);
-  const [lighter, darker] = lFg > lBg ? [lFg, lBg] : [lBg, lFg];
-  return (lighter + 0.05) / (darker + 0.05);
+  // The wrapped `oklch(\n …\n)` form collapses to inner spaces, which parse as-is.
+  const rgb = parseColor(value.trim());
+  if (!rgb) throw new Error(`WCAG audit: unsupported token value "${value}"`);
+  return rgb;
 }
 
 /**
@@ -272,7 +187,7 @@ describe("WCAG 2.1 AA contrast — helper sanity checks", () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────
-// The 32 audit assertions
+// The audit assertions (PAIRS × 6 combinations)
 // ─────────────────────────────────────────────────────────────────────────
 
 describe(`WCAG 2.1 AA contrast — source: ${sourceFile.path}`, () => {
@@ -366,8 +281,3 @@ describe(`WCAG 2.1 AA contrast — on-tint status foregrounds (Story 32.2)`, () 
     }
   }
 });
-
-function rgbHex({ r, g, b }: Srgb): string {
-  const h = (n: number) => n.toString(16).padStart(2, "0");
-  return `#${h(r)}${h(g)}${h(b)}`;
-}
